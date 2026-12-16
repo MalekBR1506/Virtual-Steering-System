@@ -6,9 +6,9 @@ import pygame
 from game import illustrations as art
 from game import settings as s
 from game import theme
-from game.entities import Car, lane_center
+from game.entities import Car, Vehicle
 from game.hud import draw_wheel
-from game.road import Road
+from game.road3d import Road3D
 from game.ui import Button, Menu
 
 # Actions returned by the screens.
@@ -20,29 +20,37 @@ BACK = "back"
 
 
 class Backdrop:
-    """Slowly scrolling road with a few cars, shown behind the menus."""
+    """The 3D road with a few cars drifting along, shown behind the menus."""
 
     def __init__(self):
-        self.road = Road()
+        self.road = Road3D()
+        self.dist = 0.0
+        self.speed = 330.0
+        self.steer = 0.0
+        self.throttle = 0.0
+        self.player = Car(s.WIDTH / 2, s.PLAYER_Y, s.PLAYER_COLOR)
         colors = s.OBSTACLE_COLORS
-        self.cars = [Car(lane_center(i % s.LANES), 120 + i * 190, colors[i % len(colors)])
-                     for i in range(4)]
+        self.traffic = [
+            Vehicle(i % s.LANES, 260 + i * 330, 200 + 40 * (i % 3), colors[i % len(colors)])
+            for i in range(5)
+        ]
         self.time = 0.0
 
     def update(self, dt):
         self.time += dt
-        self.road.update(260 * dt)
-        for i, car in enumerate(self.cars):
-            car.y += (90 + 30 * i) * dt
-            if car.y > s.HEIGHT + 100:
-                car.y = -160
+        self.dist += self.speed * dt
+        self.steer = math.sin(self.time * 0.35) * 0.5
+        self.player.x = s.WIDTH / 2 + math.sin(self.time * 0.35) * 70
+        for v in self.traffic:
+            v.dist += v.speed * dt
+            if v.dist < self.dist - 150:
+                v.dist = self.dist + 1700
 
     def draw(self, surface):
-        self.road.draw(surface)
-        for car in self.cars:
-            car.draw(surface)
+        surface.fill((10, 12, 20))
+        self.road.draw(surface, self)
         shade = pygame.Surface((s.WIDTH, s.HEIGHT), pygame.SRCALPHA)
-        shade.fill((8, 10, 18, 170))
+        shade.fill((8, 10, 18, 150))
         surface.blit(shade, (0, 0))
 
 

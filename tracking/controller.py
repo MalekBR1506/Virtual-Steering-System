@@ -20,9 +20,11 @@ class HandController:
     """
 
     def __init__(self, camera_index=0):
-        self.webcam = Webcam(camera_index)  # raises RuntimeError if no camera
-        self.tracker = HandTracker()
+        self.camera_index = camera_index
+        self.webcam = None
+        self.tracker = None
         self.mapper = ControlMapper()
+        self.error = None  # set if the camera could not be opened
         self._lock = threading.Lock()
         self._controls = Controls()
         self._preview = None  # RGB numpy array
@@ -30,6 +32,7 @@ class HandController:
         self._thread = None
 
     def start(self):
+        """Start in the background; opening the camera happens in the thread."""
         self._running = True
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
@@ -37,9 +40,11 @@ class HandController:
     def stop(self):
         self._running = False
         if self._thread:
-            self._thread.join(timeout=2)
-        self.tracker.close()
-        self.webcam.release()
+            self._thread.join(timeout=5)
+        if self.tracker:
+            self.tracker.close()
+        if self.webcam:
+            self.webcam.release()
 
     def get(self):
         """Return (controls, preview_rgb_or_None)."""
@@ -47,6 +52,12 @@ class HandController:
             return self._controls, self._preview
 
     def _loop(self):
+        try:
+            self.webcam = Webcam(self.camera_index)
+            self.tracker = HandTracker()
+        except RuntimeError as error:
+            self.error = str(error)
+            return
         start = time.time()
         while self._running:
             frame = self.webcam.read()
@@ -68,8 +79,11 @@ class HandController:
             b = palm_center(hands.right)
             cv2.line(frame, (int(a[0] * w), int(a[1] * h)),
                      (int(b[0] * w), int(b[1] * h)), (255, 200, 0), 4)
-        text = "Hands lost" if controls.hands_lost else f"Angle {controls.angle:+.0f} deg"
-        color = (0, 0, 255) if controls.hands_lost else (0, 255, 0)
-        cv2.putText(frame, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
         small = cv2.resize(frame, PREVIEW_SIZE)
+        if controls.hands_lost:
+            text, color = "Hands lost", (0, 0, 255)
+        else:
+            text, color = f"Angle {controls.angle:+.0f} deg", (0, 255, 0)
+        cv2.putText(small, text, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4)
+        cv2.putText(small, text, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
         return cv2.cvtColor(small, cv2.COLOR_BGR2RGB)

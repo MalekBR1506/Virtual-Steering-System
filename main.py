@@ -4,6 +4,7 @@ import argparse
 import pygame
 
 from game import settings as s
+from game.hud import draw_controls_hud
 from game.game import GAME_OVER, PLAYING, Game
 from game.preview import draw_preview
 
@@ -18,13 +19,9 @@ def keyboard_controls(keys):
 
 
 def start_hand_controller():
-    """Start webcam tracking, or return None (with a message) if it is unavailable."""
+    """Start webcam tracking in the background (the window opens right away)."""
     from tracking.controller import HandController
-    try:
-        controller = HandController()
-    except RuntimeError as error:
-        print(f"{error}. Using keyboard controls.")
-        return None
+    controller = HandController()
     controller.start()
     return controller
 
@@ -76,13 +73,18 @@ def main():
                         controller = None
                     else:
                         controller = start_hand_controller()
-                        if controller is None:
-                            notice = "No webcam found"
+
+        if controller and controller.error:
+            notice = f"{controller.error} - keyboard mode"
+            controller.stop()
+            controller = None
 
         preview = None
+        angle, gesture = game.steer * 45, "KEYS"
         if controller:
             controls, preview = controller.get()
-            if not paused:
+            angle, gesture = controls.angle, controls.gesture
+            if not paused and preview is not None:  # wait until the camera is running
                 game.update(dt, controls.steer, controls.throttle, controls.hands_lost)
         elif not paused:
             steer, throttle = keyboard_controls(pygame.key.get_pressed())
@@ -90,8 +92,11 @@ def main():
 
         game.draw(screen, font, big_font)
         draw_preview(screen, preview)
+        draw_controls_hud(screen, font, game.steer, angle, gesture, game.speed_kmh)
         if paused:
             draw_overlay(screen, big_font, "PAUSED", s.HEIGHT // 2)
+        if controller and preview is None:
+            draw_overlay(screen, font, "Starting camera...", s.HEIGHT // 2 + 80)
         draw_overlay(screen, small_font, notice or (HELP_WEBCAM if controller else HELP_KEYBOARD),
                      s.HEIGHT - 8, (255, 150, 150) if notice else (255, 255, 255))
         pygame.display.flip()

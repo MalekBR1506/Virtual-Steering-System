@@ -1,7 +1,7 @@
 """The application: menu, how to play and the game, wired together."""
 import pygame
 
-from game import screens
+from game import screens, storage, theme
 from game import settings as s
 from game.countdown import Countdown
 from game.game import GAME_OVER, Game
@@ -9,11 +9,20 @@ from game.hud import Hud
 from game.preview import draw_preview
 from game.sound import Sounds
 from game.theme import Fonts
+from game.ui import Button, Menu
 
 MENU = "menu"
 HOWTO = "howto"
 COUNTDOWN = "countdown"
 PLAY = "play"
+PAUSED = "paused"
+OVER = "over"
+
+# Actions of the in-game buttons and menus.
+PAUSE, RESUME, RESTART, TO_MENU = "pause", "resume", "restart", "menu"
+
+PANEL_W, PANEL_H = 420, 400
+PANEL = pygame.Rect((s.WIDTH - PANEL_W) // 2, 90, PANEL_W, PANEL_H)
 
 
 def keyboard_controls(keys):
@@ -39,6 +48,7 @@ class App:
         self.fonts = Fonts()
         self.hud = Hud(self.fonts)
         self.game = Game()
+        self.game.best = storage.load_best()
         self.countdown = Countdown()
         self.sounds = Sounds()
         self.controller = None
@@ -49,6 +59,15 @@ class App:
         backdrop = screens.Backdrop()
         self.menu = screens.MenuScreen(self.fonts, backdrop)
         self.howto = screens.HowToScreen(self.fonts, backdrop)
+        center = s.WIDTH // 2
+        self.pause_menu = Menu([("Resume", RESUME), ("Restart", RESTART),
+                                ("Back to menu", TO_MENU)], center, PANEL.y + 150, width=300)
+        self.over_menu = Menu([("Restart", RESTART), ("Back to menu", TO_MENU)],
+                              center, PANEL.y + 230, width=300)
+        self.hud_buttons = [
+            Button("Pause", PAUSE, (s.WIDTH - 250, 206, 115, 38)),
+            Button("Restart", RESTART, (s.WIDTH - 125, 206, 115, 38)),
+        ]
         self.state = MENU
         if keyboard:
             self.start_game(webcam=False)
@@ -66,6 +85,8 @@ class App:
         """Reset the game and run the 3, 2, 1, GO! countdown. The car cannot move until GO."""
         self.game.reset()
         self.countdown.reset()
+        self.pause_menu.index = 0
+        self.over_menu.index = 0
         self.state = COUNTDOWN
 
     def stop_controller(self):
@@ -76,6 +97,27 @@ class App:
     def to_menu(self):
         self.stop_controller()
         self.state = MENU
+
+    def pause(self):
+        if self.state in (COUNTDOWN, PLAY):
+            self.resume_state = self.state
+            self.pause_menu.index = 0
+            self.state = PAUSED
+
+    def resume(self):
+        if self.state == PAUSED:
+            self.state = self.resume_state
+
+    def do(self, action):
+        """Run an action from a button or menu."""
+        if action == PAUSE:
+            self.pause()
+        elif action == RESUME:
+            self.resume()
+        elif action == RESTART:
+            self.begin_race()
+        elif action == TO_MENU:
+            self.to_menu()
 
     # --- main loop -----------------------------------------------------------
 
@@ -95,23 +137,46 @@ class App:
 
     def handle_event(self, event):
         if self.state == MENU:
-            action = self.menu.handle_event(event)
-            if action == screens.START:
-                self.start_game(webcam=True)
-            elif action == screens.KEYBOARD:
-                self.start_game(webcam=False)
-            elif action == screens.HOWTO:
-                self.state = HOWTO
-            elif action == screens.QUIT:
-                self.running = False
+            self.handle_menu_event(event)
         elif self.state == HOWTO:
             if self.howto.handle_event(event) == screens.BACK:
                 self.state = MENU
-        elif self.state in (COUNTDOWN, PLAY) and event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_ESCAPE:
-                self.to_menu()
-            elif event.key in (pygame.K_r, pygame.K_RETURN) and self.game.state == GAME_OVER:
+        elif self.state == PAUSED:
+            if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_p):
+                self.resume()
+            else:
+                self.do(self.pause_menu.handle_event(event))
+        elif self.state == OVER:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
                 self.begin_race()
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                self.to_menu()
+            else:
+                self.do(self.over_menu.handle_event(event))
+        else:
+            self.handle_play_event(event)
+
+    def handle_menu_event(self, event):
+        action = self.menu.handle_event(event)
+        if action == screens.START:
+            self.start_game(webcam=True)
+        elif action == screens.KEYBOARD:
+            self.start_game(webcam=False)
+        elif action == screens.HOWTO:
+            self.state = HOWTO
+        elif action == screens.QUIT:
+            self.running = False
+
+    def handle_play_event(self, event):
+        if event.type == pygame.KEYDOWN:
+            if event.key in (pygame.K_ESCAPE, pygame.K_p):
+                self.pause()
+            elif event.key == pygame.K_r:
+                self.begin_race()
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            for button in self.hud_buttons:
+                if button.rect.collidepoint(event.pos):
+                    self.do(button.action)
 
     def update(self, dt):
         if self.state == MENU:
@@ -121,35 +186,52 @@ class App:
         else:
             self.update_game(dt)
 
-    def update_game(self, dt):
+    def read_controls(self):
+        """Return (steer, throttle, hands_lost, ready) from the webcam or the keyboard."""
         if self.controller and self.controller.error:
             self.notice = f"{self.controller.error} - keyboard mode"
             self.stop_controller()
         self.preview = None
         self.angle, self.gesture = self.game.steer * 40, "KEYS"
-        steer, throttle, lost = 0.0, 0.0, False
-        ready = True
         if self.controller:
             controls, self.preview = self.controller.get()
             self.angle, self.gesture = controls.angle, controls.gesture
-            steer, throttle, lost = controls.steer, controls.throttle, controls.hands_lost
-            ready = self.preview is not None  # wait until the camera is running
-        else:
-            steer, throttle = keyboard_controls(pygame.key.get_pressed())
-        if not ready:
-            return
+            # wait until the camera is running
+            return (controls.steer, controls.throttle, controls.hands_lost,
+                    self.preview is not None)
+        steer, throttle = keyboard_controls(pygame.key.get_pressed())
+        return steer, throttle, False, True
 
-        if self.state == COUNTDOWN:
+    def update_game(self, dt):
+        steer, throttle, lost, ready = self.read_controls()
+        mouse = pygame.mouse.get_pos()
+        for button in self.hud_buttons:
+            button.update(dt, button.rect.collidepoint(mouse))
+
+        if self.state == PAUSED:
+            self.pause_menu.update(dt)
+        elif self.state == OVER:
+            self.over_menu.update(dt)
+        elif not ready:
+            return
+        elif self.state == COUNTDOWN:
             begun = self.countdown.update(dt)
             if begun:
                 self.sounds.play("go" if begun == "GO!" else "tick")
             if self.countdown.finished:
                 self.state = PLAY
-            return
-        was_over = self.game.state == GAME_OVER
-        self.game.update(dt, steer, throttle, lost)
-        if self.game.state == GAME_OVER and not was_over:
-            self.sounds.play("crash")
+        elif self.state == PLAY:
+            self.game.update(dt, steer, throttle, lost)
+            if self.game.state == GAME_OVER:
+                self.finish_race()
+
+    def finish_race(self):
+        self.state = OVER
+        self.sounds.play("crash")
+        if self.game.new_best:
+            storage.save_best(self.game.best)
+
+    # --- drawing -------------------------------------------------------------
 
     def draw(self):
         if self.state == MENU:
@@ -161,9 +243,12 @@ class App:
 
     def draw_game(self):
         f = self.fonts
-        self.game.draw(self.screen, f.medium, f.title)
+        self.game.draw(self.screen, f.medium, f.large)
         draw_preview(self.screen, self.preview)
         self.hud.draw(self.screen, self.game, self.angle, self.gesture, self.controller is not None)
+        if self.state in (COUNTDOWN, PLAY):
+            for button in self.hud_buttons:
+                button.draw(self.screen, f.body)
         if self.state == COUNTDOWN and (self.preview is not None or not self.controller):
             hint = "Make two fists to drive" if self.controller else "Press Up to drive"
             self.countdown.draw(self.screen, f, hint)
@@ -171,6 +256,34 @@ class App:
             self.overlay("Starting camera...", f.medium, s.PLAY_HEIGHT // 2 + 80)
         if self.notice:
             self.overlay(self.notice, f.body, 30, (255, 150, 150))
+        if self.state == PAUSED:
+            self.draw_dialog("PAUSED", self.pause_menu)
+        elif self.state == OVER:
+            self.draw_game_over()
+
+    def draw_dialog(self, title, menu):
+        shade = pygame.Surface((s.WIDTH, s.HEIGHT), pygame.SRCALPHA)
+        shade.fill((0, 0, 0, 140))
+        self.screen.blit(shade, (0, 0))
+        theme.draw_panel(self.screen, PANEL, radius=18)
+        theme.draw_text(self.screen, self.fonts.large, title, theme.TEXT,
+                        (PANEL.centerx, PANEL.y + 60), "center")
+        menu.draw(self.screen, self.fonts.medium)
+
+    def draw_game_over(self):
+        f, g = self.fonts, self.game
+        self.draw_dialog("GAME OVER", self.over_menu)
+        c = PANEL.centerx
+        theme.draw_text(self.screen, f.medium, f"Score  {int(g.score)}", theme.TEXT,
+                        (c, PANEL.y + 112), "center")
+        if g.new_best:
+            theme.draw_text(self.screen, f.body, "NEW BEST!", theme.ACCENT,
+                            (c, PANEL.y + 150), "center")
+        else:
+            theme.draw_text(self.screen, f.body, f"Best  {g.best}", theme.TEXT_DIM,
+                            (c, PANEL.y + 150), "center")
+        theme.draw_text(self.screen, f.small, f"Distance  {int(g.distance_m)} m", theme.TEXT_DIM,
+                        (c, PANEL.y + 184), "center")
 
     def overlay(self, text, font, y, color=(255, 255, 255)):
         image = font.render(text, True, color)

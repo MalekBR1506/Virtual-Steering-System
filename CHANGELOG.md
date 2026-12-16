@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Start screen (Start, How to play, Keyboard mode, Quit) with mouse and keyboard navigation.
+- Illustrated How to play screen.
+- 3, 2, 1, GO! countdown with sound before every race; the car cannot move before GO.
+- Pause and Restart buttons, pause dialog, game over dialog with Restart and Back to menu.
+- Best score saved locally.
+- Steering wheel drawn between the hands in the webcam preview and in the HUD (bottom center).
+- New HUD layout: score, distance, best, controls help, steering bar, gesture and speed.
+- Traffic with independent speeds; overtaking bonus.
+- Screen fade transitions and a shared visual theme.
+
+### Changed
+- Controls now work like gripping a wheel: both fists drive, an open hand brakes, no hands slows the car.
+- Steering is proportional with a response curve and returns to straight quickly when the hands are level.
+- Everything is drawn relative to the player's speed; vehicles keep moving when the player brakes.
+- Window is now 960x720; the game logic lives in an App with menu, countdown, play, pause and game over states.
+
+### Fixed
+- Documented and tested the mirroring convention: tilting the hands to the right steers right.
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

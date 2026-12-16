@@ -98,6 +98,10 @@ def test_app_flow_between_screens():
     app.update(0.016)
     app.draw()
     app.handle_event(key(pygame.K_ESCAPE))
+    assert app.state == app_module.PAUSED
+    app.handle_event(key(pygame.K_DOWN))
+    app.handle_event(key(pygame.K_DOWN))           # Back to menu
+    app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.MENU
     pygame.quit()
 

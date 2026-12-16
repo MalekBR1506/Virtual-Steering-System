@@ -81,6 +81,28 @@ Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands i
 | R | Restart (with countdown) |
 | Up / Down, Enter, mouse | Move through and pick menu items |
 
+## Evaluation
+
+How well are the gestures recognised? `eval/evaluate_gestures.py` runs the game's hand tracker and
+control logic on recorded clips and reports the accuracy per gesture and a confusion matrix.
+
+```
+python eval/record_clips.py          # film the clips (3 x 10 s per gesture), or add your own
+python eval/evaluate_gestures.py     # results go to docs/evaluation/
+```
+
+What to film and how is explained in [eval/README.md](eval/README.md).
+
+Results (to be filled in with the numbers and `docs/evaluation/confusion_matrix.png` from `results.md` once the clips are recorded):
+
+| Gesture | Frames | Precision | Recall |
+|---|---:|---:|---:|
+| drive (two fists) | - | - | - |
+| brake (an open hand) | - | - | - |
+| hold (half closed) | - | - | - |
+| none (no hands) | - | - | - |
+| **Overall accuracy** | - | | - |
+
 ## Project layout
 
 ```

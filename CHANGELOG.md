@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pseudo-3D arcade road: perspective, curves, hills, roadside trees, poles, signs and billboards, haze, and traffic scaled by distance. The physics are unchanged.
 - Calibration screen after Start: hold both hands straight for 2 seconds (progress ring). The neutral angle and hand distance are saved and used for steering; Recalibrate in the menu.
 - Debug overlay (F3): game FPS, camera and tracking FPS, end-to-end latency, inference time, hand-tracking confidence, dropped frames.
+- Gesture evaluation: `eval/evaluate_gestures.py` (accuracy, per-gesture precision and recall, confusion matrix PNG), `eval/record_clips.py` to film test clips, and instructions in `eval/README.md`.
 - Start screen (Start, How to play, Keyboard mode, Quit) with mouse and keyboard navigation.
 - Illustrated How to play screen.
 - 3, 2, 1, GO! countdown with sound before every race; the car cannot move before GO.

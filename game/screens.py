@@ -1,0 +1,146 @@
+"""Start menu and How to play screens."""
+import math
+
+import pygame
+
+from game import illustrations as art
+from game import settings as s
+from game import theme
+from game.entities import Car, lane_center
+from game.hud import draw_wheel
+from game.road import Road
+from game.ui import Button, Menu
+
+# Actions returned by the screens.
+START = "start"
+KEYBOARD = "keyboard"
+HOWTO = "howto"
+QUIT = "quit"
+BACK = "back"
+
+
+class Backdrop:
+    """Slowly scrolling road with a few cars, shown behind the menus."""
+
+    def __init__(self):
+        self.road = Road()
+        colors = s.OBSTACLE_COLORS
+        self.cars = [Car(lane_center(i % s.LANES), 120 + i * 190, colors[i % len(colors)])
+                     for i in range(4)]
+        self.time = 0.0
+
+    def update(self, dt):
+        self.time += dt
+        self.road.update(260 * dt)
+        for i, car in enumerate(self.cars):
+            car.y += (90 + 30 * i) * dt
+            if car.y > s.HEIGHT + 100:
+                car.y = -160
+
+    def draw(self, surface):
+        self.road.draw(surface)
+        for car in self.cars:
+            car.draw(surface)
+        shade = pygame.Surface((s.WIDTH, s.HEIGHT), pygame.SRCALPHA)
+        shade.fill((8, 10, 18, 170))
+        surface.blit(shade, (0, 0))
+
+
+class MenuScreen:
+    def __init__(self, fonts, backdrop):
+        self.fonts = fonts
+        self.backdrop = backdrop
+        self.menu = Menu(
+            [("Start", START), ("How to play", HOWTO), ("Keyboard mode", KEYBOARD),
+             ("Quit", QUIT)],
+            center_x=s.WIDTH // 2, top=330,
+        )
+
+    def handle_event(self, event):
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            return QUIT
+        return self.menu.handle_event(event)
+
+    def update(self, dt):
+        self.backdrop.update(dt)
+        self.menu.update(dt)
+
+    def draw(self, surface):
+        f = self.fonts
+        self.backdrop.draw(surface)
+        bob = math.sin(self.backdrop.time * 2) * 4
+        wheel_center = (s.WIDTH // 2, 112 + bob)
+        draw_wheel(surface, wheel_center, 52, math.sin(self.backdrop.time * 1.2) * 25)
+        theme.draw_text(surface, f.title, "VIRTUAL STEERING", theme.TEXT,
+                        (s.WIDTH // 2, 214), "center")
+        theme.draw_text(surface, f.medium, "Drive with your hands", theme.ACCENT,
+                        (s.WIDTH // 2, 268), "center")
+        self.menu.draw(surface, f.medium)
+        theme.draw_text(surface, f.small, "Up / Down: move     Enter: select     Esc: quit",
+                        theme.TEXT_DIM, (s.WIDTH // 2, s.HEIGHT - 34), "center")
+
+
+CARDS = [
+    ("1  Hold a wheel", "Raise both hands in front of the camera as if gripping a wheel.",
+     art.hold_wheel),
+    ("2  Steer", "Tilt the wheel: right hand lower turns right, left hand lower turns left.",
+     art.steer),
+    ("3  Grip to drive", "Close both hands into fists and the car accelerates.", art.grip),
+    ("4  Open to brake", "Open one or both hands to brake.", art.brake),
+    ("5  Stay in view", "Keep both hands in the camera view. No hands: the car slows down.",
+     art.stay_in_view),
+    ("6  Distance", "Sit about an arm's length (50 to 80 cm) from the camera.", art.distance),
+    ("7  Good light", "Face a light source. Avoid strong light behind you.", art.lighting),
+    ("8  No webcam?", "Use Keyboard mode: arrows steer, Up drives, Down brakes.", art.keyboard),
+]
+
+
+class HowToScreen:
+    def __init__(self, fonts, backdrop):
+        self.fonts = fonts
+        self.backdrop = backdrop
+        self.back = Button("Back", BACK, (s.WIDTH // 2 - 110, s.HEIGHT - 76, 220, 50))
+        self.back.glow = 1.0
+
+    def handle_event(self, event):
+        if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE, pygame.K_BACKSPACE):
+            return BACK
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 \
+                and self.back.rect.collidepoint(event.pos):
+            return BACK
+        return None
+
+    def update(self, dt):
+        self.backdrop.update(dt)
+
+    def draw(self, surface):
+        f = self.fonts
+        self.backdrop.draw(surface)
+        theme.draw_text(surface, f.large, "How to play", theme.TEXT, (s.WIDTH // 2, 44), "center")
+        cols, gap, margin = 4, 16, 30
+        card_w = (s.WIDTH - 2 * margin - (cols - 1) * gap) // cols
+        card_h = 270
+        top = 84
+        for i, (title, text, draw_art) in enumerate(CARDS):
+            x = margin + (i % cols) * (card_w + gap)
+            y = top + (i // cols) * (card_h + gap)
+            theme.draw_panel(surface, (x, y, card_w, card_h))
+            art_rect = pygame.Rect(x + 8, y + 10, card_w - 16, 120)
+            pygame.draw.rect(surface, (30, 34, 48), art_rect, border_radius=10)
+            draw_art(surface, art_rect)
+            theme.draw_text(surface, f.body, title, theme.ACCENT, (x + 14, y + 142))
+            self._wrap(surface, text, f.small, (x + 14, y + 172), card_w - 28)
+        self.back.draw(surface, f.medium)
+
+    @staticmethod
+    def _wrap(surface, text, font, pos, width):
+        line, y = "", pos[1]
+        for word in text.split():
+            trial = f"{line} {word}".strip()
+            if font.size(trial)[0] > width:
+                theme.draw_text(surface, font, line, theme.TEXT, (pos[0], y))
+                line, y = word, y + 22
+            else:
+                line = trial
+        theme.draw_text(surface, font, line, theme.TEXT, (pos[0], y))

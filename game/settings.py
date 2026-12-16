@@ -24,13 +24,13 @@ LATERAL_SPEED = 380.0     # sideways pixels per second at full steering
 # Traffic: every vehicle has its own speed and keeps driving whatever the player does.
 TRAFFIC_MIN_SPEED = 170.0
 TRAFFIC_MAX_SPEED = 430.0
-TRAFFIC_TARGET = 8        # vehicles kept ahead of the player
+TRAFFIC_TARGET = 9        # vehicles kept ahead of the player
 SPAWN_INTERVAL = 0.8      # seconds between spawn attempts
 LANE_GAP = CAR_HEIGHT + 40  # minimum bumper-to-bumper gap in one lane (pixels)
 OVERTAKE_BONUS = 25       # points for passing a vehicle
-FAR_AHEAD = 2600.0        # vehicles further ahead than this are dropped
-SPAWN_DISTANCE = 1900.0   # new vehicles appear this far ahead (hidden by the haze)
-SPAWN_RANGE = 1800.0      # only vehicles this close ahead count toward TRAFFIC_TARGET
+FAR_AHEAD = 3000.0        # vehicles further ahead than this are dropped
+SPAWN_DISTANCE = 2300.0   # new vehicles appear this far ahead (hidden by the haze)
+SPAWN_RANGE = 2300.0      # only vehicles this close ahead count toward TRAFFIC_TARGET
 
 SPEED_DISPLAY_FACTOR = 0.2  # pixels/s -> km/h
 METERS_PER_PIXEL = 50.0 / 900.0  # 900 px/s is 180 km/h, i.e. 50 m/s

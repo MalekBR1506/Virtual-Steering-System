@@ -12,6 +12,7 @@ from tracking.overlay import draw_wheel
 from tracking.webcam import Webcam
 
 PREVIEW_SIZE = (240, 180)
+LARGE_PREVIEW_SIZE = (400, 300)  # shown on the calibration screen
 
 
 class HandController:
@@ -30,6 +31,8 @@ class HandController:
         self._lock = threading.Lock()
         self._controls = Controls()
         self._preview = None  # RGB numpy array
+        self._hands = None
+        self.large_preview = False  # a bigger picture for the calibration screen
         self._running = False
         self._thread = None
 
@@ -53,6 +56,15 @@ class HandController:
         with self._lock:
             return self._controls, self._preview
 
+    def get_hands(self):
+        """The Hands of the latest frame, or None before the first frame."""
+        with self._lock:
+            return self._hands
+
+    def set_calibration(self, calibration):
+        """Use a saved or fresh Calibration for steering."""
+        self.mapper.steering.set_calibration(calibration)
+
     def _loop(self):
         try:
             self.webcam = Webcam(self.camera_index)
@@ -72,6 +84,7 @@ class HandController:
             with self._lock:
                 self._controls = controls
                 self._preview = preview
+                self._hands = hands
 
     def _make_preview(self, frame, hands, controls):
         draw_hands(frame, hands)
@@ -83,7 +96,7 @@ class HandController:
             center = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)
             radius = math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / 2
             draw_wheel(frame, center, radius, controls.angle)
-        small = cv2.resize(frame, PREVIEW_SIZE)
+        small = cv2.resize(frame, LARGE_PREVIEW_SIZE if self.large_preview else PREVIEW_SIZE)
         if controls.hands_lost:
             text, color = "Hands lost", (60, 60, 255)
         else:

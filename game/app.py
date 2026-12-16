@@ -10,9 +10,11 @@ from game.preview import draw_preview
 from game.sound import Sounds
 from game.theme import Fonts
 from game.ui import Button, Menu
+from steering.calibration import Calibrator
 
 MENU = "menu"
 HOWTO = "howto"
+CALIBRATE = "calibrate"
 COUNTDOWN = "countdown"
 PLAY = "play"
 PAUSED = "paused"
@@ -59,6 +61,11 @@ class App:
         backdrop = screens.Backdrop()
         self.menu = screens.MenuScreen(self.fonts, backdrop)
         self.howto = screens.HowToScreen(self.fonts, backdrop)
+        self.calibration_screen = screens.CalibrationScreen(self.fonts, backdrop)
+        self.calibrator = Calibrator()
+        self.calibration = storage.load_calibration()
+        self.after_calibration = None   # what to do when calibration ends: "play" or "menu"
+        self.cal_done_time = 0.0
         center = s.WIDTH // 2
         self.pause_menu = Menu([("Resume", RESUME), ("Restart", RESTART),
                                 ("Back to menu", TO_MENU)], center, PANEL.y + 150, width=300)
@@ -89,8 +96,54 @@ class App:
         self.stop_controller()
         self.notice = ""
         if webcam:
-            self.controller = start_hand_controller()
-        self.begin_race()
+            self.start_calibration("play")
+        else:
+            self.begin_race()
+
+    def start_calibration(self, then):
+        """Start the camera and ask the user to hold their hands straight."""
+        self.stop_controller()
+        self.controller = start_hand_controller()
+        self.controller.large_preview = True
+        if self.calibration:
+            self.controller.set_calibration(self.calibration)
+        self.calibrator.reset()
+        self.cal_done_time = 0.0
+        self.after_calibration = then
+        self.state = CALIBRATE
+
+    def finish_calibration(self, use_new):
+        """Leave the calibration screen, keeping the new (or the saved) calibration."""
+        if use_new and self.calibrator.result:
+            self.calibration = self.calibrator.result
+            storage.save_calibration(self.calibration)
+        if self.controller and self.calibration:
+            self.controller.set_calibration(self.calibration)
+        if self.after_calibration == "menu":
+            self.to_menu()
+            if use_new:
+                self.menu.show_message("Calibration saved")
+        else:
+            if self.controller:
+                self.controller.large_preview = False
+            self.begin_race()
+
+    def update_calibration(self, dt):
+        if self.controller and self.controller.error:
+            self.notice = f"{self.controller.error} - keyboard mode"
+            self.stop_controller()
+            if self.after_calibration == "menu":
+                self.state = MENU
+            else:
+                self.begin_race()
+            return
+        self.calibration_screen.update(dt)
+        if self.calibrator.done:
+            self.cal_done_time += dt
+            if self.cal_done_time > 0.8:
+                self.finish_calibration(True)
+        elif self.controller:
+            self.calibrator.update(self.controller.get_hands(), dt)
 
     def begin_race(self):
         """Reset the game and run the 3, 2, 1, GO! countdown. The car cannot move until GO."""
@@ -152,6 +205,12 @@ class App:
         elif self.state == HOWTO:
             if self.howto.handle_event(event) == screens.BACK:
                 self.state = MENU
+        elif self.state == CALIBRATE:
+            action = self.calibration_screen.handle_event(event)
+            if action == screens.BACK:
+                self.to_menu()
+            elif action == screens.SKIP and self.calibration:
+                self.finish_calibration(False)
         elif self.state == PAUSED:
             if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_p):
                 self.resume()
@@ -171,6 +230,9 @@ class App:
         action = self.menu.handle_event(event)
         if action == screens.START:
             self.start_game(webcam=True)
+        elif action == screens.RECALIBRATE:
+            self.notice = ""
+            self.start_calibration("menu")
         elif action == screens.KEYBOARD:
             self.start_game(webcam=False)
         elif action == screens.HOWTO:
@@ -195,6 +257,8 @@ class App:
             self.menu.update(dt)
         elif self.state == HOWTO:
             self.howto.update(dt)
+        elif self.state == CALIBRATE:
+            self.update_calibration(dt)
         else:
             self.update_game(dt)
 
@@ -250,6 +314,10 @@ class App:
             self.menu.draw(self.screen)
         elif self.state == HOWTO:
             self.howto.draw(self.screen)
+        elif self.state == CALIBRATE:
+            preview = self.controller.get()[1] if self.controller else None
+            self.calibration_screen.draw(self.screen, self.calibrator, preview,
+                                         can_skip=self.calibration is not None)
         else:
             self.draw_game()
         if self.fade > 0:

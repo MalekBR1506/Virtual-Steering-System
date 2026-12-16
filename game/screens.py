@@ -15,15 +15,17 @@ from game.ui import Button, Menu
 START = "start"
 KEYBOARD = "keyboard"
 HOWTO = "howto"
+RECALIBRATE = "recalibrate"
 QUIT = "quit"
 BACK = "back"
+SKIP = "skip"
 
 
 class Backdrop:
     """The 3D road with a few cars drifting along, shown behind the menus."""
 
     def __init__(self):
-        self.road = Road3D()
+        self.road = Road3D(height=s.HEIGHT)
         self.dist = 0.0
         self.speed = 330.0
         self.steer = 0.0
@@ -46,11 +48,10 @@ class Backdrop:
             if v.dist < self.dist - 150:
                 v.dist = self.dist + 1700
 
-    def draw(self, surface):
-        surface.fill((10, 12, 20))
+    def draw(self, surface, darkness=150):
         self.road.draw(surface, self)
         shade = pygame.Surface((s.WIDTH, s.HEIGHT), pygame.SRCALPHA)
-        shade.fill((8, 10, 18, 150))
+        shade.fill((8, 10, 18, darkness))
         surface.blit(shade, (0, 0))
 
 
@@ -59,19 +60,25 @@ class MenuScreen:
         self.fonts = fonts
         self.backdrop = backdrop
         self.menu = Menu(
-            [("Start", START), ("How to play", HOWTO), ("Keyboard mode", KEYBOARD),
-             ("Quit", QUIT)],
-            center_x=s.WIDTH // 2, top=330,
+            [("Start", START), ("How to play", HOWTO), ("Recalibrate", RECALIBRATE),
+             ("Keyboard mode", KEYBOARD), ("Quit", QUIT)],
+            center_x=s.WIDTH // 2, top=316, height=46, gap=10,
         )
+        self.message = ""      # short note shown under the menu, e.g. "Calibration saved"
+        self.message_time = 0.0
 
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             return QUIT
         return self.menu.handle_event(event)
 
+    def show_message(self, text, seconds=4.0):
+        self.message, self.message_time = text, seconds
+
     def update(self, dt):
         self.backdrop.update(dt)
         self.menu.update(dt)
+        self.message_time = max(0.0, self.message_time - dt)
 
     def draw(self, surface):
         f = self.fonts
@@ -84,8 +91,80 @@ class MenuScreen:
         theme.draw_text(surface, f.medium, "Drive with your hands", theme.ACCENT,
                         (s.WIDTH // 2, 268), "center")
         self.menu.draw(surface, f.medium)
+        if self.message_time > 0:
+            theme.draw_text(surface, f.body, self.message, theme.GOOD,
+                            (s.WIDTH // 2, s.HEIGHT - 66), "center")
         theme.draw_text(surface, f.small, "Up / Down: move     Enter: select     Esc: quit",
                         theme.TEXT_DIM, (s.WIDTH // 2, s.HEIGHT - 34), "center")
+
+
+class CalibrationScreen:
+    """Asks the user to hold their hands level and shows a progress ring."""
+
+    PREVIEW = (400, 300)
+
+    def __init__(self, fonts, backdrop):
+        self.fonts = fonts
+        self.backdrop = backdrop
+
+    def handle_event(self, event):
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                return BACK
+            if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+                return SKIP
+        return None
+
+    def update(self, dt):
+        self.backdrop.update(dt)
+
+    def draw(self, surface, calibrator, preview, can_skip):
+        f = self.fonts
+        self.backdrop.draw(surface, darkness=205)
+        c = s.WIDTH // 2
+        theme.draw_text(surface, f.large, "Calibration", theme.TEXT, (c, 50), "center")
+        theme.draw_text(surface, f.medium, "Hold your hands straight for 2 seconds",
+                        theme.ACCENT, (c, 100), "center")
+        frame = pygame.Rect(0, 0, *self.PREVIEW)
+        frame.midtop = (c, 138)
+        theme.draw_panel(surface, frame.inflate(16, 16), radius=14)
+        if preview is not None:
+            image = pygame.surfarray.make_surface(preview.swapaxes(0, 1))
+            if image.get_size() != self.PREVIEW:
+                image = pygame.transform.smoothscale(image, self.PREVIEW)
+            surface.blit(image, frame)
+        else:
+            theme.draw_text(surface, f.medium, "Starting camera...", theme.TEXT_DIM,
+                            frame.center, "center")
+        color = theme.GOOD if calibrator.done or calibrator.elapsed > 0 else theme.WARN
+        theme.draw_text(surface, f.medium, calibrator.message, color, (c, 478), "center")
+        draw_ring(surface, (c, 590), 50, calibrator.progress, color)
+        theme.draw_text(surface, f.body, f"{int(calibrator.progress * 100)}%", theme.TEXT,
+                        (c, 590), "center")
+        hint = "Esc: back      Enter: skip" if can_skip else "Esc: back"
+        if can_skip:
+            hint += " and use the saved calibration"
+        theme.draw_text(surface, f.small, hint, theme.TEXT_DIM, (c, s.HEIGHT - 34), "center")
+
+
+def draw_ring(surface, center, radius, progress, color, width=10):
+    """A ring that fills clockwise from the top as progress goes from 0 to 1."""
+    cx, cy = center
+    track = pygame.Surface((radius * 2 + 20, radius * 2 + 20), pygame.SRCALPHA)
+    mid = (track.get_width() / 2, track.get_height() / 2)
+    pygame.draw.circle(track, (255, 255, 255, 40), mid, radius, width)
+    surface.blit(track, track.get_rect(center=center))
+    progress = max(0.0, min(1.0, progress))
+    if progress <= 0:
+        return
+    steps = max(2, int(120 * progress))
+    outer, inner = [], []
+    for i in range(steps + 1):
+        a = -math.pi / 2 + 2 * math.pi * progress * i / steps
+        cos, sin = math.cos(a), math.sin(a)
+        outer.append((cx + cos * (radius + width / 2), cy + sin * (radius + width / 2)))
+        inner.append((cx + cos * (radius - width / 2), cy + sin * (radius - width / 2)))
+    pygame.draw.polygon(surface, color, outer + inner[::-1])
 
 
 CARDS = [

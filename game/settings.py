@@ -9,9 +9,10 @@ ROAD_LEFT = (WIDTH - ROAD_WIDTH) // 2
 ROAD_RIGHT = ROAD_LEFT + ROAD_WIDTH
 
 CAR_WIDTH, CAR_HEIGHT = 44, 80
+PLAY_HEIGHT = HEIGHT  # height of the road area
 PLAYER_Y = HEIGHT - 140
 
-START_SPEED = 250.0       # pixels per second
+START_SPEED = 0.0         # pixels per second
 MAX_SPEED = 900.0
 ACCELERATION = 220.0
 BRAKE_POWER = 500.0
@@ -19,9 +20,18 @@ FRICTION = 25.0           # slow decay when coasting
 LOST_DECEL = 260.0        # decay while hands are lost
 LATERAL_SPEED = 380.0     # sideways pixels per second at full steering
 
-OBSTACLE_SPEED = 180.0
-SPAWN_DISTANCE = 520.0    # road travelled between obstacle spawns
+# Traffic: every vehicle has its own speed and keeps driving whatever the player does.
+TRAFFIC_MIN_SPEED = 170.0
+TRAFFIC_MAX_SPEED = 430.0
+TRAFFIC_TARGET = 4        # vehicles kept ahead of the player
+SPAWN_INTERVAL = 0.8      # seconds between spawn attempts
+LANE_GAP = CAR_HEIGHT + 40  # minimum bumper-to-bumper gap in one lane (pixels)
+OVERTAKE_BONUS = 25       # points for passing a vehicle
+FAR_AHEAD = 2200.0        # vehicles further ahead than this are dropped
+SPAWN_RANGE = 900.0       # only vehicles this close ahead count toward TRAFFIC_TARGET
+
 SPEED_DISPLAY_FACTOR = 0.2  # pixels/s -> km/h
+METERS_PER_PIXEL = 50.0 / 900.0  # 900 px/s is 180 km/h, i.e. 50 m/s
 SCORE_FACTOR = 0.02       # pixels travelled -> points
 
 GRASS = (34, 120, 52)

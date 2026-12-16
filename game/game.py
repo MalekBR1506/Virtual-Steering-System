@@ -4,7 +4,7 @@ import random
 import pygame
 
 from game import settings as s
-from game.entities import Car, collides, lane_center
+from game.entities import Car, Vehicle, collides, lane_center
 from game.road import Road
 
 PLAYING = "playing"
@@ -20,18 +20,25 @@ class Game:
     def reset(self):
         self.state = PLAYING
         self.speed = s.START_SPEED
+        self.dist = 0.0          # distance the player has driven (pixels)
         self.score = 0.0
         self.road = Road()
         self.player = Car(lane_center(s.LANES // 2), s.PLAYER_Y, s.PLAYER_COLOR)
-        self.obstacles = []
-        self.spawn_progress = s.SPAWN_DISTANCE * 0.5
+        self.traffic = []
+        self.spawn_timer = 0.0
         self.hands_lost = False
         self.steer = 0.0
+        self._populate()
+
+    def _populate(self):
+        """Start with a few cars already on the road ahead."""
+        for gap in (220, 440, 660, 880):
+            self._spawn(self.dist + gap)
 
     def update(self, dt, steer=0.0, throttle=0.0, hands_lost=False):
         """Advance the game by dt seconds.
 
-        steer is -1 (left) .. 1 (right). throttle is -1 (brake) .. 1 (accelerate).
+        steer is -1 (left) .. 1 (right). throttle is -1 (brake) .. 1 (drive).
         hands_lost makes the car slow down on its own.
         """
         if self.state != PLAYING:
@@ -42,12 +49,13 @@ class Game:
         self._steer(dt, steer)
 
         distance = self.speed * dt
+        self.dist += distance
         self.road.update(distance)
         self.score += distance * s.SCORE_FACTOR
-        self._update_obstacles(dt, distance)
+        self._update_traffic(dt)
 
-        for obstacle in self.obstacles:
-            if collides(self.player, obstacle):
+        for vehicle in self.traffic:
+            if collides(self.player, vehicle):
                 self.state = GAME_OVER
                 self.best = max(self.best, int(self.score))
                 break
@@ -70,26 +78,60 @@ class Game:
         half = s.CAR_WIDTH / 2 + 4
         self.player.x = max(s.ROAD_LEFT + half, min(s.ROAD_RIGHT - half, self.player.x))
 
-    def _update_obstacles(self, dt, distance):
-        # Obstacles are slower cars: they approach at the speed difference.
-        relative = max(self.speed - s.OBSTACLE_SPEED, 0.0) * dt
-        for obstacle in self.obstacles:
-            obstacle.y += relative
-        self.obstacles = [o for o in self.obstacles if o.y < s.HEIGHT + s.CAR_HEIGHT]
+    # --- traffic -------------------------------------------------------------
 
-        self.spawn_progress += distance
-        if self.spawn_progress >= s.SPAWN_DISTANCE:
-            self.spawn_progress = 0.0
-            self._spawn()
+    def screen_y(self, vehicle):
+        """Where a vehicle is drawn: its gap to the player, so all is relative to us."""
+        return s.PLAYER_Y - (vehicle.dist - self.dist)
 
-    def _spawn(self):
-        lane = self.rng.randrange(s.LANES)
-        color = self.rng.choice(s.OBSTACLE_COLORS)
-        self.obstacles.append(Car(lane_center(lane), -s.CAR_HEIGHT, color))
-        # Sometimes add a second car, but always leave one lane free.
-        if self.rng.random() < 0.4 and s.LANES > 2:
-            other = self.rng.choice([n for n in range(s.LANES) if n != lane])
-            self.obstacles.append(Car(lane_center(other), -s.CAR_HEIGHT, color))
+    def _update_traffic(self, dt):
+        for vehicle in self.traffic:
+            vehicle.dist += vehicle.speed * dt
+        self._keep_lane_gaps()
+
+        for vehicle in self.traffic:
+            vehicle.y = self.screen_y(vehicle)
+            if not vehicle.passed and vehicle.y > s.PLAYER_Y + s.CAR_HEIGHT:
+                vehicle.passed = True
+                self.score += s.OVERTAKE_BONUS
+        self.traffic = [
+            v for v in self.traffic
+            if v.y < s.PLAY_HEIGHT + 2 * s.CAR_HEIGHT and v.dist - self.dist < s.FAR_AHEAD
+        ]
+
+        self.spawn_timer += dt
+        if self.spawn_timer >= s.SPAWN_INTERVAL:
+            self.spawn_timer = 0.0
+            ahead = sum(1 for v in self.traffic if 0 < v.dist - self.dist < s.SPAWN_RANGE)
+            if ahead < s.TRAFFIC_TARGET:
+                self._spawn(self.dist + s.PLAYER_Y + s.CAR_HEIGHT)
+
+    def _keep_lane_gaps(self):
+        """Traffic does not drive through itself: a fast car slows behind a slow one."""
+        for lane in range(s.LANES):
+            cars = sorted((v for v in self.traffic if v.lane == lane), key=lambda v: v.dist)
+            for follower, leader in zip(cars, cars[1:]):
+                if leader.dist - follower.dist < s.LANE_GAP:
+                    follower.dist = leader.dist - s.LANE_GAP
+                    follower.speed = min(follower.speed, leader.speed)
+
+    def _spawn(self, dist):
+        """Add a vehicle at road position `dist` in a free lane (if there is one)."""
+        free = [
+            lane for lane in range(s.LANES)
+            if all(abs(v.dist - dist) > s.LANE_GAP * 1.5 for v in self.traffic if v.lane == lane)
+        ]
+        if len(free) <= 1:
+            return  # never fill the whole road: always leave a way through
+        lane = self.rng.choice(free)
+        speed = self.rng.uniform(s.TRAFFIC_MIN_SPEED, s.TRAFFIC_MAX_SPEED)
+        vehicle = Vehicle(lane, dist, speed, self.rng.choice(s.OBSTACLE_COLORS))
+        vehicle.y = self.screen_y(vehicle)
+        self.traffic.append(vehicle)
+
+    @property
+    def distance_m(self):
+        return self.dist * s.METERS_PER_PIXEL
 
     @property
     def speed_kmh(self):
@@ -97,8 +139,8 @@ class Game:
 
     def draw(self, surface, font, big_font):
         self.road.draw(surface)
-        for obstacle in self.obstacles:
-            obstacle.draw(surface)
+        for vehicle in self.traffic:
+            vehicle.draw(surface)
         self.player.draw(surface, tilt=self.steer * 18)
         self._draw_hud(surface, font)
         if self.hands_lost and self.state == PLAYING:

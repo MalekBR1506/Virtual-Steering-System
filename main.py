@@ -4,8 +4,11 @@ import argparse
 import pygame
 
 from game import settings as s
-from game.game import GAME_OVER, Game
+from game.game import GAME_OVER, PLAYING, Game
 from game.preview import draw_preview
+
+HELP_KEYBOARD = "K: webcam mode   Arrows: drive   P: pause   Esc: quit"
+HELP_WEBCAM = "K: keyboard mode   P: pause   Esc: quit"
 
 
 def keyboard_controls(keys):
@@ -20,16 +23,25 @@ def start_hand_controller():
     try:
         controller = HandController()
     except RuntimeError as error:
-        print(f"{error}. Falling back to keyboard controls.")
+        print(f"{error}. Using keyboard controls.")
         return None
     controller.start()
     return controller
 
 
+def draw_overlay(screen, font, text, y, color=(255, 255, 255)):
+    image = font.render(text, True, color)
+    rect = image.get_rect(midbottom=(s.WIDTH // 2, y))
+    shade = pygame.Surface((rect.width + 16, rect.height + 6), pygame.SRCALPHA)
+    shade.fill((0, 0, 0, 150))
+    screen.blit(shade, (rect.x - 8, rect.y - 3))
+    screen.blit(image, rect)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Virtual Steering System")
     parser.add_argument("--keyboard", action="store_true",
-                        help="use the arrow keys instead of the webcam")
+                        help="start with the arrow keys instead of the webcam")
     args = parser.parse_args()
 
     controller = None if args.keyboard else start_hand_controller()
@@ -38,8 +50,11 @@ def main():
     pygame.display.set_caption("Virtual Steering System")
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("arial", 20, bold=True)
+    small_font = pygame.font.SysFont("arial", 16, bold=True)
     big_font = pygame.font.SysFont("arial", 56, bold=True)
     game = Game()
+    paused = False
+    notice = ""
 
     running = True
     while running:
@@ -52,15 +67,33 @@ def main():
                     running = False
                 elif event.key in (pygame.K_r, pygame.K_RETURN) and game.state == GAME_OVER:
                     game.reset()
+                elif event.key == pygame.K_p and game.state == PLAYING:
+                    paused = not paused
+                elif event.key == pygame.K_k:
+                    notice = ""
+                    if controller:
+                        controller.stop()
+                        controller = None
+                    else:
+                        controller = start_hand_controller()
+                        if controller is None:
+                            notice = "No webcam found"
+
         preview = None
         if controller:
             controls, preview = controller.get()
-            game.update(dt, controls.steer, controls.throttle, controls.hands_lost)
-        else:
+            if not paused:
+                game.update(dt, controls.steer, controls.throttle, controls.hands_lost)
+        elif not paused:
             steer, throttle = keyboard_controls(pygame.key.get_pressed())
             game.update(dt, steer, throttle)
+
         game.draw(screen, font, big_font)
         draw_preview(screen, preview)
+        if paused:
+            draw_overlay(screen, big_font, "PAUSED", s.HEIGHT // 2)
+        draw_overlay(screen, small_font, notice or (HELP_WEBCAM if controller else HELP_KEYBOARD),
+                     s.HEIGHT - 8, (255, 150, 150) if notice else (255, 255, 255))
         pygame.display.flip()
     if controller:
         controller.stop()

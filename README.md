@@ -5,24 +5,37 @@
 ![Python](https://img.shields.io/badge/python-3.10%20%E2%80%93%203.12-blue)
 [![License](https://img.shields.io/badge/license-All%20rights%20reserved-red)](LICENSE)
 
-Steer a car in a small top-down Pygame driving game by holding your hands up to the webcam like a steering wheel. Both hands are tracked in real time with OpenCV and MediaPipe; the angle of the line between them is the steering angle.
+Steer a car in a top-down Pygame driving game by holding your hands up to the webcam like a steering wheel. Both hands are tracked in real time with OpenCV and MediaPipe, and the angle of the line between them is the steering angle.
 
 ![Demo](docs/demo.gif)
 
-> Demo GIF placeholder: record a short clip and save it as `docs/demo.gif`.
+> Demo GIF placeholder: record a short clip of the webcam game and save it as `docs/demo.gif`.
+
+## Screenshots
+
+| Start screen | How to play |
+| --- | --- |
+| ![Start screen](docs/screenshots/menu.png) | ![How to play](docs/screenshots/how-to-play.png) |
+
+| Racing (keyboard mode shown) | Game over |
+| --- | --- |
+| ![Gameplay](docs/screenshots/gameplay-keyboard.png) | ![Game over](docs/screenshots/game-over.png) |
+
+> Screenshot placeholder: add a webcam-mode capture (preview with the steering wheel on your hands) as `docs/screenshots/gameplay-webcam.png`.
 
 ## Features
 
-- Steering from the angle between your two hands, with smoothing and a dead zone so it does not jitter
-- Open hands accelerate, fists brake
-- When the hands are lost the car slows down and "Hands lost" is shown
-- Scrolling four-lane road, obstacle cars, score, speed and best score, game over and restart
-- Small webcam preview with hand landmarks and the current steering angle
-- Keyboard fallback, switchable at any time
+- Steering from the angle between your two hands: proportional, with a dead zone and smoothing, and the car straightens when your hands are level
+- Wheel-like controls: grip (two fists) to drive, open a hand to brake, no hands and the car slows down ("Hands lost - place both hands in view")
+- Steering wheel drawn between your hands in the webcam preview, and a matching wheel in the game HUD
+- Realistic traffic: every car has its own speed, so braking lets them pull away and speeding up catches them
+- Start screen, illustrated How to play, 3-2-1-GO countdown with sound, pause, restart and game over menus
+- HUD with speed, score, distance, steering angle, gesture (DRIVE / BRAKE / NO HANDS) and a best score saved on your computer
+- Keyboard mode for when there is no webcam
 
 ## Setup
 
-Requires Python 3.10 to 3.12 (MediaPipe support) and a webcam.
+Requires Python 3.10 to 3.12 (MediaPipe support) and a webcam (optional).
 
 ```bash
 python -m venv .venv
@@ -40,40 +53,40 @@ On first run the MediaPipe hand landmarker model (about 8 MB) is downloaded into
 ## Run
 
 ```bash
-python main.py              # hand tracking
-python main.py --keyboard   # start in keyboard mode
+python main.py              # start screen
+python main.py --keyboard   # skip the menu, keyboard mode
 python -m tracking.demo     # webcam and landmarks only (press q to quit)
 ```
 
-If no webcam can be opened the game starts in keyboard mode.
+On the start screen choose **Start** for hand tracking or **Keyboard mode**. If the webcam cannot be opened the game switches to keyboard mode and tells you why.
 
 ## Controls
 
-| Hand gestures | Action |
+| Hand gesture | Action |
 | --- | --- |
-| Tilt the line between your hands clockwise (right hand lower) | Steer right |
-| Tilt it counter-clockwise (left hand lower) | Steer left |
-| Both hands open | Accelerate |
-| Both fists | Brake |
+| Tilt your hands like a wheel, right hand lower | Steer right |
+| Tilt the other way, left hand lower | Steer left |
+| Hands level | Straight |
+| Both hands closed (fists) | Drive: accelerate up to max speed |
+| Open one or both hands | Brake |
 | Hands out of view | Car slows down, "Hands lost" |
 
-Tips: keep both hands visible, palms facing the camera, and hold them at about the same height for straight driving.
+Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands in view, and face a light source.
 
 | Key | Action |
 | --- | --- |
+| Up / Down | Drive / brake (keyboard mode) |
 | Left / Right | Steer (keyboard mode) |
-| Up / Down | Accelerate / brake (keyboard mode) |
-| K | Switch between webcam and keyboard |
-| P | Pause |
-| R or Enter | Restart after game over |
-| Esc | Quit |
+| P or Esc | Pause |
+| R | Restart (with countdown) |
+| Up / Down, Enter, mouse | Move through and pick menu items |
 
 ## Project layout
 
 ```
-tracking/   webcam capture, MediaPipe hand detection, background controller thread
-steering/   steering angle, smoothing, gesture detection, hands-to-controls mapping
-game/       Pygame road, cars, game rules and webcam preview
+tracking/   webcam capture, MediaPipe hand detection, webcam overlay, background controller thread
+steering/   steering angle, smoothing, gesture detection, wheel geometry, hands-to-controls mapping
+game/       road, cars and traffic, game rules, HUD, menus, countdown, sounds, app state machine
 tests/      unit tests (no webcam needed)
 main.py     entry point
 ```
@@ -82,14 +95,14 @@ main.py     entry point
 
 ```bash
 flake8 .
-pytest
+pytest --cov
 ```
 
-CI runs both on every pull request.
+CI runs both on every pull request. `main` is protected: all changes go through a pull request and are squash merged.
 
 ## Releases
 
-Windows builds are published on the [Releases](https://github.com/MalekBR1506/Virtual-Steering-System/releases) page. Download the zip, extract it and run `VirtualSteeringSystem.exe`.
+Windows builds are published on the [Releases](https://github.com/MalekBR1506/Virtual-Steering-System/releases) page. Download the zip, extract it and run `VirtualSteeringSystem.exe`. See the [CHANGELOG](CHANGELOG.md).
 
 ## License
 
@@ -97,4 +110,4 @@ All rights reserved, see [LICENSE](LICENSE).
 
 ## Tech stack
 
-Python, OpenCV, MediaPipe (HandLandmarker), Pygame, NumPy, pytest, flake8, GitHub Actions.
+Python, OpenCV, MediaPipe (HandLandmarker), Pygame, NumPy, pytest, flake8, PyInstaller, GitHub Actions.

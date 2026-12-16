@@ -26,6 +26,7 @@ class Game:
         self.obstacles = []
         self.spawn_progress = s.SPAWN_DISTANCE * 0.5
         self.hands_lost = False
+        self.steer = 0.0
 
     def update(self, dt, steer=0.0, throttle=0.0, hands_lost=False):
         """Advance the game by dt seconds.
@@ -36,6 +37,7 @@ class Game:
         if self.state != PLAYING:
             return
         self.hands_lost = hands_lost
+        self.steer = steer
         self._update_speed(dt, throttle, hands_lost)
         self._steer(dt, steer)
 
@@ -97,10 +99,10 @@ class Game:
         self.road.draw(surface)
         for obstacle in self.obstacles:
             obstacle.draw(surface)
-        self.player.draw(surface)
+        self.player.draw(surface, tilt=self.steer * 18)
         self._draw_hud(surface, font)
         if self.hands_lost and self.state == PLAYING:
-            self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 120)
+            self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 300)
         if self.state == GAME_OVER:
             self._draw_game_over(surface, font, big_font)
 

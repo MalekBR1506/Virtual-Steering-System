@@ -6,9 +6,10 @@ from game import settings as s
 PANEL = pygame.Rect(10, s.HEIGHT - 120, 250, 100)
 BAR = pygame.Rect(PANEL.x + 12, PANEL.y + 34, PANEL.width - 24, 16)
 GESTURE_COLORS = {
-    "OPEN": (80, 220, 100),
-    "FIST": (240, 90, 90),
-    "NONE": (190, 190, 190),
+    "DRIVE": (80, 220, 100),
+    "BRAKE": (240, 90, 90),
+    "HOLD": (240, 200, 60),
+    "NO HANDS": (190, 190, 190),
     "KEYS": (120, 180, 255),
 }
 

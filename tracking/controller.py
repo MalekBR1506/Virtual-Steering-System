@@ -81,7 +81,7 @@ class HandController:
                      (int(b[0] * w), int(b[1] * h)), (255, 200, 0), 4)
         small = cv2.resize(frame, PREVIEW_SIZE)
         if controls.hands_lost:
-            text, color = "Hands lost", (0, 0, 255)
+            text, color = "Hands lost", (60, 60, 255)
         else:
             text, color = f"Angle {controls.angle:+.0f} deg", (0, 255, 0)
         cv2.putText(small, text, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4)

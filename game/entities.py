@@ -44,3 +44,18 @@ def lane_center(lane):
 def collides(a, b, margin=6):
     """True if two cars overlap, ignoring a small margin around the edges."""
     return a.rect.inflate(-margin, -margin).colliderect(b.rect.inflate(-margin, -margin))
+
+
+class Vehicle(Car):
+    """A traffic car with its own speed.
+
+    `dist` is its position along the road in the same units as the player's
+    distance, so the on-screen y is simply the gap to the player.
+    """
+
+    def __init__(self, lane, dist, speed, color):
+        super().__init__(lane_center(lane), 0, color)
+        self.lane = lane
+        self.dist = dist
+        self.speed = speed
+        self.passed = False  # True once the player has overtaken it

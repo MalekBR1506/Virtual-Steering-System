@@ -119,3 +119,18 @@ def test_keyboard_flag_skips_the_menu():
     app = app_module.App(keyboard=True)
     assert app.state == app_module.COUNTDOWN
     pygame.quit()
+
+
+def test_screen_changes_fade_in():
+    app = app_module.App()
+    app.update(1.0)
+    assert app.fade == 0
+    app.handle_event(key(pygame.K_DOWN))
+    app.handle_event(key(pygame.K_RETURN))           # How to play
+    assert app.fade == 1.0
+    app.update(0.05)
+    assert 0 < app.fade < 1.0
+    app.draw()
+    app.update(1.0)
+    assert app.fade == 0
+    pygame.quit()

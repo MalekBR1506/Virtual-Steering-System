@@ -63,7 +63,8 @@ class Hud:
 
         self._draw_stats(surface, game)
         self._draw_help(surface, HELP_WEBCAM if webcam_mode else HELP_KEYBOARD)
-        theme.draw_panel(surface, (0, BAR_TOP, s.WIDTH, s.HUD_HEIGHT), radius=0)
+        pygame.draw.rect(surface, (14, 16, 24), (0, BAR_TOP, s.WIDTH, s.HUD_HEIGHT))
+        pygame.draw.line(surface, (70, 76, 96), (0, BAR_TOP), (s.WIDTH, BAR_TOP), 2)
         self._draw_steering(surface, game.steer, angle)
         draw_wheel(surface, WHEEL_CENTER, WHEEL_RADIUS, self.wheel_angle)
         self._draw_gesture_and_speed(surface, game, gesture)

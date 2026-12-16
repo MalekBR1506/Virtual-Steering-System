@@ -1,7 +1,7 @@
 opencv-python>=4.8
 mediapipe>=0.10
 pygame>=2.5
-numpy>=1.26
+numpy>=2.5.5
 vgamepad>=0.1; sys_platform == "win32"
 pytest>=8.0
 flake8>=7.0

@@ -1,5 +1,10 @@
 # Virtual Steering System
 
+[![CI](https://github.com/MalekBR1506/Virtual-Steering-System/actions/workflows/ci.yml/badge.svg)](https://github.com/MalekBR1506/Virtual-Steering-System/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/MalekBR1506/Virtual-Steering-System)](https://github.com/MalekBR1506/Virtual-Steering-System/releases/latest)
+![Python](https://img.shields.io/badge/python-3.10%20%E2%80%93%203.12-blue)
+[![License](https://img.shields.io/badge/license-All%20rights%20reserved-red)](LICENSE)
+
 Steer a car in a small top-down Pygame driving game by holding your hands up to the webcam like a steering wheel. Both hands are tracked in real time with OpenCV and MediaPipe; the angle of the line between them is the steering angle.
 
 ![Demo](docs/demo.gif)
@@ -81,6 +86,14 @@ pytest
 ```
 
 CI runs both on every pull request.
+
+## Releases
+
+Windows builds are published on the [Releases](https://github.com/MalekBR1506/Virtual-Steering-System/releases) page. Download the zip, extract it and run `VirtualSteeringSystem.exe`.
+
+## License
+
+All rights reserved, see [LICENSE](LICENSE).
 
 ## Tech stack
 

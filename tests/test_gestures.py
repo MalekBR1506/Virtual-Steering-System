@@ -1,6 +1,6 @@
 from steering.gestures import (
-    ACCELERATE,
     BRAKE,
+    DRIVE,
     FIST,
     NEUTRAL,
     OPEN,
@@ -24,8 +24,12 @@ def make_hand(extended):
     return hand
 
 
+OPEN_HAND = make_hand(4)
+FIST_HAND = make_hand(0)
+
+
 def test_open_hand_has_four_extended_fingers():
-    assert extended_fingers(make_hand(4)) == 4
+    assert extended_fingers(OPEN_HAND) == 4
 
 
 def test_classify_open():
@@ -43,38 +47,51 @@ def test_classify_in_between_is_unknown():
 
 
 def test_rotation_does_not_matter():
-    hand = [(-y, x) for x, y in make_hand(4)]  # rotated 90 degrees
+    hand = [(-y, x) for x, y in OPEN_HAND]  # rotated 90 degrees
     assert classify_hand(hand) == OPEN
 
 
-def test_both_open_accelerates():
-    assert throttle_from_hands(make_hand(4), make_hand(4)) == ACCELERATE
+def test_both_fists_drive():
+    assert throttle_from_hands(FIST_HAND, FIST_HAND) == DRIVE
 
 
-def test_both_fists_brake():
-    assert throttle_from_hands(make_hand(0), make_hand(0)) == BRAKE
+def test_both_open_brake():
+    assert throttle_from_hands(OPEN_HAND, OPEN_HAND) == BRAKE
 
 
-def test_mixed_is_neutral():
-    assert throttle_from_hands(make_hand(4), make_hand(0)) == NEUTRAL
+def test_one_open_hand_brakes():
+    assert throttle_from_hands(OPEN_HAND, FIST_HAND) == BRAKE
+    assert throttle_from_hands(FIST_HAND, OPEN_HAND) == BRAKE
 
 
-def test_missing_hand_is_neutral():
-    assert throttle_from_hands(None, make_hand(4)) == NEUTRAL
-    assert throttle_from_hands(make_hand(4), None) == NEUTRAL
+def test_single_open_hand_brakes():
+    assert throttle_from_hands(None, OPEN_HAND) == BRAKE
+    assert throttle_from_hands(OPEN_HAND, None) == BRAKE
+
+
+def test_single_fist_is_neutral():
+    assert throttle_from_hands(FIST_HAND, None) == NEUTRAL
+
+
+def test_no_hands_is_neutral():
+    assert throttle_from_hands(None, None) == NEUTRAL
+
+
+def test_in_between_pose_does_not_drive():
+    assert throttle_from_hands(FIST_HAND, make_hand(2)) == NEUTRAL
 
 
 def test_debouncer_ignores_single_frame_glitch():
     d = Debouncer(frames=3)
-    assert d.update(ACCELERATE) == NEUTRAL
-    assert d.update(ACCELERATE) == NEUTRAL
-    assert d.update(ACCELERATE) == ACCELERATE
-    assert d.update(BRAKE) == ACCELERATE
-    assert d.update(ACCELERATE) == ACCELERATE
+    assert d.update(DRIVE) == NEUTRAL
+    assert d.update(DRIVE) == NEUTRAL
+    assert d.update(DRIVE) == DRIVE
+    assert d.update(BRAKE) == DRIVE
+    assert d.update(DRIVE) == DRIVE
 
 
 def test_debouncer_switches_after_enough_frames():
-    d = Debouncer(frames=2, initial=ACCELERATE)
+    d = Debouncer(frames=2, initial=DRIVE)
     d.update(BRAKE)
     assert d.update(BRAKE) == BRAKE
 

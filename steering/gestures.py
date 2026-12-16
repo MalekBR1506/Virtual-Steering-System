@@ -1,11 +1,15 @@
-"""Open hand / fist detection and the throttle decision (pure logic)."""
+"""Open hand / fist detection and the throttle decision (pure logic).
+
+Controls work like gripping a real wheel: both hands closed drive the car,
+opening a hand (one or both) brakes.
+"""
 import math
 
 OPEN = "open"
 FIST = "fist"
 UNKNOWN = "unknown"
 
-ACCELERATE = "accelerate"
+DRIVE = "drive"
 BRAKE = "brake"
 NEUTRAL = "neutral"
 
@@ -38,14 +42,17 @@ def classify_hand(hand):
 
 
 def throttle_from_hands(left, right):
-    """Both hands open -> ACCELERATE, both fists -> BRAKE, anything else NEUTRAL."""
-    if left is None or right is None:
-        return NEUTRAL
-    a, b = classify_hand(left), classify_hand(right)
-    if a == b == OPEN:
-        return ACCELERATE
-    if a == b == FIST:
+    """Decide DRIVE, BRAKE or NEUTRAL from the two hands (either may be None).
+
+    - any open hand -> BRAKE
+    - both hands present and both fists -> DRIVE
+    - anything else (a hand missing, an in-between pose) -> NEUTRAL
+    """
+    poses = [classify_hand(h) for h in (left, right) if h is not None]
+    if OPEN in poses:
         return BRAKE
+    if len(poses) == 2 and poses == [FIST, FIST]:
+        return DRIVE
     return NEUTRAL
 
 

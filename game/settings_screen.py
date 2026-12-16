@@ -1,4 +1,6 @@
-"""Settings screen: camera (index, resolution). Left/Right change a value, Esc goes back."""
+"""Settings screen: camera (index, resolution) and sound (volume, on/off).
+
+Left/Right change a value, Up/Down move, Esc goes back."""
 import pygame
 
 from game import settings as s
@@ -9,19 +11,19 @@ BACK = "back"
 CHECK = "check"
 MAX_CAMERAS = 10
 
-ROW_W, ROW_H, ROW_GAP = 560, 54, 12
+ROW_W, ROW_H, ROW_GAP, HEADING = 560, 46, 8, 36
 
 
 class Row:
     """One line of the screen. `kind` is "choice", "slider" or "button"."""
 
-    def __init__(self, label, kind="choice", text=None, get=None, set=None, step=1):
+    def __init__(self, label, kind="choice", text=None, get=None, set=None, section=None):
         self.label = label
+        self.section = section   # a heading drawn above this row
         self.kind = kind
         self.text = text or (lambda: "")     # the value shown for a choice
         self.get = get or (lambda: 0)        # a slider's value, 0..1
         self.set = set or (lambda value: None)
-        self.step = step
 
     def adjust(self, delta):
         if self.kind == "slider":
@@ -31,25 +33,43 @@ class Row:
 
 
 class SettingsScreen:
-    def __init__(self, fonts, backdrop, camera_index=0, resolution="auto", on_change=None):
+    def __init__(self, fonts, backdrop, camera_index=0, resolution="auto", on_change=None,
+                 sounds=None):
         self.fonts = fonts
+        self.sounds = sounds
         self.backdrop = backdrop
         self.camera_index = camera_index
         self.resolution = resolution
         self.on_change = on_change or (lambda: None)
         self.index = 0
+        self.dragging = None
         self.rows = [
-            Row("Camera", text=lambda: f"Camera {self.camera_index}", set=self._set_camera),
+            Row("Camera", text=lambda: f"Camera {self.camera_index}", set=self._set_camera,
+                section="Camera"),
             Row("Resolution", text=self._resolution_text, set=self._set_resolution),
             Row("Check the picture", kind="button"),
-            Row("Back", kind="button"),
         ]
-        self.rects = []
+        if sounds is not None:
+            self.rows += [
+                Row("Volume", "slider", get=lambda: self.sounds.volume, set=self._set_volume,
+                    section="Sound"),
+                Row("Sound", text=lambda: "Off" if self.sounds.muted else "On",
+                    set=self._toggle_sound),
+            ]
+        self.rows.append(Row("Back", kind="button", section=""))
 
     # --- values --------------------------------------------------------------------
 
     def _set_camera(self, delta):
         self.camera_index = (self.camera_index + delta) % MAX_CAMERAS
+        self.on_change()
+
+    def _set_volume(self, value):
+        self.sounds.set_volume(value)
+        self.on_change()
+
+    def _toggle_sound(self, delta):
+        self.sounds.set_muted(not self.sounds.muted)
         self.on_change()
 
     def _resolution_text(self):
@@ -67,7 +87,15 @@ class SettingsScreen:
     # --- input ---------------------------------------------------------------------
 
     def row_rect(self, i):
-        return pygame.Rect((s.WIDTH - ROW_W) // 2, 170 + i * (ROW_H + ROW_GAP), ROW_W, ROW_H)
+        y = 112
+        for k, row in enumerate(self.rows):
+            if row.section:
+                y += HEADING
+            elif row.section == "" and k:
+                y += 10
+            if k == i:
+                return pygame.Rect((s.WIDTH - ROW_W) // 2, y, ROW_W, ROW_H)
+            y += ROW_H + ROW_GAP
 
     def activate(self, row):
         if row.label == "Back":
@@ -93,10 +121,20 @@ class SettingsScreen:
                 if row.kind == "button":
                     return self.activate(row)
                 row.adjust(1)
+        elif event.type == pygame.MOUSEMOTION and self.dragging is not None:
+            self.drag(event.pos)
         elif event.type == pygame.MOUSEMOTION:
             for i in range(len(self.rows)):
                 if self.row_rect(i).collidepoint(event.pos):
                     self.index = i
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.dragging is not None:
+            self.drag(event.pos)
+            self.dragging = None
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for i, row in enumerate(self.rows):
+                if row.kind == "slider" and self.row_rect(i).collidepoint(event.pos):
+                    self.index, self.dragging = i, i
+                    self.drag(event.pos)
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             for i, row in enumerate(self.rows):
                 rect = self.row_rect(i)
@@ -105,16 +143,19 @@ class SettingsScreen:
                 self.index = i
                 if row.kind == "button":
                     return self.activate(row)
-                if row.kind == "slider":
-                    track = self.slider_track(rect)
-                    row.set(min(1.0, max(0.0, (event.pos[0] - track.x) / track.width)))
-                else:
+                if row.kind == "choice":
                     row.adjust(-1 if event.pos[0] < rect.centerx + 20 else 1)
         return None
 
+    def drag(self, pos):
+        """Set the slider being dragged from the mouse x position."""
+        row = self.rows[self.dragging]
+        track = self.slider_track(self.row_rect(self.dragging))
+        row.set(min(1.0, max(0.0, round((pos[0] - track.x) / track.width, 2))))
+
     @staticmethod
     def slider_track(rect):
-        return pygame.Rect(rect.right - 260, rect.centery - 5, 220, 10)
+        return pygame.Rect(rect.right - 320, rect.centery - 5, 230, 10)
 
     def update(self, dt):
         self.backdrop.update(dt)
@@ -125,10 +166,12 @@ class SettingsScreen:
         f = self.fonts
         self.backdrop.draw(surface, darkness=205)
         c = s.WIDTH // 2
-        theme.draw_text(surface, f.large, "Settings", theme.TEXT, (c, 70), "center")
-        theme.draw_text(surface, f.medium, "Camera", theme.ACCENT, (c, 128), "center")
+        theme.draw_text(surface, f.large, "Settings", theme.TEXT, (c, 62), "center")
         for i, row in enumerate(self.rows):
             rect = self.row_rect(i)
+            if row.section:
+                theme.draw_text(surface, f.body, row.section, theme.ACCENT,
+                                (rect.x + 6, rect.y - 8), "bottomleft")
             picked = i == self.index
             theme.draw_panel(surface, rect, radius=14)
             if picked:

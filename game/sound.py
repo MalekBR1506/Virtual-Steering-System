@@ -1,59 +1,110 @@
-"""Game audio: engine, brake screech, crash, countdown beeps and menu music.
+"""Game audio: recorded engine, gears, tyres, wind, passing cars, crash and menu music.
 
-Everything is generated in code (see game.synth). Silent if there is no audio device.
+The engine uses real recorded loops (game.engine_audio); the other sounds are generated
+in code (game.synth). Silent if there is no audio device.
 """
 import threading
 
+import numpy as np
 import pygame
 
 from game import synth
+from game.engine_audio import EngineAudio, engine_gain
+from game.engine_model import Drivetrain
 from game.synth import RATE
 
-CHUNK = 2048            # samples per engine chunk (about 93 ms)
-ENGINE, SCREECH, MUSIC = 0, 1, 2     # channels kept for the looping sounds
-SCREECH_MIN_SPEED = 0.12             # fraction of top speed needed for the tyres to squeal
+FORMAT = (RATE, -16, 1)   # the mixer format every sound is made for
+CHUNK = 1024            # samples per engine chunk (about 46 ms)
+ENGINE, TYRES, MUSIC, WIND = 0, 1, 2, 3     # channels kept for the looping sounds
+RESERVED = 4
+MASTER_CAP = 0.8                # the volume slider's 100% is this fraction of full scale
+DEFAULT_VOLUME = 0.7
 MUSIC_VOLUME = 0.32
+TYRE_MIN_SPEED = 0.35           # only hard braking at speed makes the tyres sound
+TYRE_STOP_SPEED = 0.2
+TYRE_BRAKE_TIME = 0.25          # seconds of braking before the tyres start: taps stay silent
+WIND_MAX = 0.35
+WHOOSH_VOLUME = 0.55
 
 
 class Sounds:
-    def __init__(self, muted=False):
+    def __init__(self, muted=False, volume=DEFAULT_VOLUME):
         self.enabled = False
         self.muted = muted
+        self.volume = min(1.0, max(0.0, volume))
         self.sounds = {}
         self.music_wanted = False
-        self.engine_synth = synth.EngineSynth()
+        self.drivetrain = Drivetrain()
+        self.engine = None
+        self.brake_time = 0.0
+        self.wind_level = 0.0
+        self.stereo = False
         try:
-            if not pygame.mixer.get_init():
-                pygame.mixer.init(frequency=RATE, size=-16, channels=1, buffer=512)
+            # pygame.init() opens the mixer as 44.1 kHz stereo; all our sounds are mono at RATE,
+            # and played in the wrong format they come out several times too fast and high.
+            if pygame.mixer.get_init() != FORMAT:
+                pygame.mixer.quit()
+                pygame.mixer.init(frequency=RATE, size=-16, channels=1, buffer=512,
+                                  allowedchanges=0)     # SDL converts for the device if needed
+            self.stereo = pygame.mixer.get_init()[2] == 2
             self.enabled = True
         except pygame.error:
             return
         pygame.mixer.set_num_channels(12)
-        pygame.mixer.set_reserved(3)
-        self.channels = [pygame.mixer.Channel(i) for i in (ENGINE, SCREECH, MUSIC)]
-        make = pygame.mixer.Sound
+        pygame.mixer.set_reserved(RESERVED)
+        self.channels = [pygame.mixer.Channel(i) for i in range(RESERVED)]
+        make = self.make_sound
         self.sounds = {
-            "tick": make(buffer=synth.beep(440, 0.18).tobytes()),
-            "go": make(buffer=synth.beep(880, 0.5, 0.45).tobytes()),
-            "crash": make(buffer=synth.crash().tobytes()),
+            "tick": make(synth.beep(440, 0.18)),
+            "go": make(synth.beep(880, 0.5, 0.45)),
+            "crash": make(synth.crash()),
+            "whoosh": make(synth.whoosh()),
         }
-        self.screech_sound = make(buffer=synth.screech().tobytes())
+        self.tyre_sound = make(synth.tyre_noise())
+        self.wind_sound = make(synth.wind())
         self.music_data = None    # synthesised in the background: it takes a moment
         self.music_sound = None
         self._music_thread = threading.Thread(target=self._make_music, daemon=True)
         self._music_thread.start()
+        try:
+            self.engine = EngineAudio()
+        except (OSError, ValueError, EOFError):     # a missing or broken loop: no engine sound
+            self.engine = None
+        self.apply_volume()
+
+    def make_sound(self, samples):
+        """A pygame Sound from mono int16 samples (doubled up if the mixer is stereo)."""
+        if self.stereo:
+            samples = np.repeat(samples, 2)
+        return pygame.mixer.Sound(buffer=samples.tobytes())
 
     def _make_music(self):
-        self.music_data = synth.music_loop().tobytes()
+        self.music_data = synth.music_loop()
 
-    # --- one-shot sounds -------------------------------------------------------
+    # --- volume and mute ---------------------------------------------------------
 
-    def play(self, name):
+    @property
+    def master(self):
+        return self.volume * MASTER_CAP
+
+    def set_volume(self, volume):
+        self.volume = min(1.0, max(0.0, volume))
+        self.apply_volume()
+
+    def apply_volume(self):
+        if not self.enabled:
+            return
+        for name, level in (("tick", 0.8), ("go", 0.8), ("crash", 1.0), ("whoosh", 1.0)):
+            self.sounds[name].set_volume(level * self.master)
+        self.channels[ENGINE].set_volume(self.master)
+        self.channels[MUSIC].set_volume(MUSIC_VOLUME * self.master / MASTER_CAP)
+        self.channels[WIND].set_volume(self.wind_level * self.master)
+
+    def play(self, name, volume=1.0):
         sound = self.sounds.get(name)
         if sound and not self.muted:
+            sound.set_volume(volume * self.master)
             sound.play()
-
-    # --- mute ------------------------------------------------------------------
 
     def set_muted(self, muted):
         self.muted = muted
@@ -70,43 +121,79 @@ class Sounds:
         self.set_muted(not self.muted)
         return self.muted
 
-    # --- engine ----------------------------------------------------------------
+    # --- engine ------------------------------------------------------------------
 
-    def update_engine(self, speed_ratio, throttle):
-        """Keep the engine tone going; its pitch follows the speed (0..1 of top speed)."""
-        if not self.enabled or self.muted:
+    @property
+    def rpm(self):
+        return self.drivetrain.rpm
+
+    @property
+    def gear(self):
+        return self.drivetrain.gear
+
+    def update_engine(self, speed_ratio, throttle, dt=1 / 60):
+        """Rev the engine by the speed and throttle (speed is 0..1 of top speed)."""
+        self.drivetrain.update(dt, speed_ratio, throttle)
+        if not self.enabled or self.muted or self.engine is None:
             return
         channel = self.channels[ENGINE]
-        if channel.get_queue() is not None:
-            return                              # the next chunk is already waiting
-        chunk = self.engine_synth.render(
-            CHUNK, synth.engine_frequency(speed_ratio, throttle),
-            synth.engine_volume(speed_ratio, throttle))
-        sound = pygame.mixer.Sound(buffer=chunk.tobytes())
-        if channel.get_busy():
-            channel.queue(sound)
-        else:
-            channel.play(sound)
+        gain = engine_gain(self.drivetrain.rpm, self.drivetrain.power)
+        for _ in range(3):                      # keep about two chunks buffered
+            if channel.get_queue() is not None:
+                break
+            sound = self.make_sound(self.engine.render(CHUNK, self.drivetrain.rpm, gain))
+            if channel.get_busy():
+                channel.queue(sound)
+            else:
+                channel.play(sound)
 
     def stop_engine(self):
-        if self.enabled:
+        """Switch the engine off; the next start begins at idle in first gear."""
+        if self.drivetrain.gear != 1 or self.drivetrain.rpm > 0.13 or self.drivetrain.shifts:
+            self.drivetrain = Drivetrain()
+        if self.enabled and self.channels[ENGINE].get_busy():
             self.channels[ENGINE].stop()
+            if self.engine is not None:
+                self.engine = EngineAudio(self.engine.loops)
 
-    # --- brake screech -----------------------------------------------------------
+    # --- tyres ---------------------------------------------------------------------
 
-    def update_screech(self, braking, speed_ratio):
-        """Tyres squeal while braking hard at speed."""
+    def update_tyres(self, braking, speed_ratio, dt=1 / 60):
+        """A soft tyre noise, only while braking hard at speed (not on every brake tap)."""
+        self.brake_time = self.brake_time + dt if braking else 0.0
         if not self.enabled:
             return
-        channel = self.channels[SCREECH]
-        if braking and speed_ratio > SCREECH_MIN_SPEED and not self.muted:
-            channel.set_volume(min(1.0, 0.35 + speed_ratio))
+        channel = self.channels[TYRES]
+        loud = (braking and not self.muted and self.brake_time >= TYRE_BRAKE_TIME
+                and speed_ratio > (TYRE_STOP_SPEED if channel.get_busy() else TYRE_MIN_SPEED))
+        if loud:
+            channel.set_volume(min(1.0, 0.25 + 0.5 * speed_ratio) * self.master)
             if not channel.get_busy():
-                channel.play(self.screech_sound, loops=-1)
+                channel.play(self.tyre_sound, loops=-1)
         elif channel.get_busy():
-            channel.fadeout(120)
+            channel.fadeout(180)
 
-    # --- music -----------------------------------------------------------------
+    # --- wind and road noise ----------------------------------------------------------
+
+    def update_wind(self, speed_ratio):
+        """Light wind and road noise that grows with speed."""
+        if not self.enabled:
+            return
+        channel = self.channels[WIND]
+        target = 0.0 if self.muted else WIND_MAX * min(1.0, max(0.0, speed_ratio)) ** 1.5
+        self.wind_level += (target - self.wind_level) * 0.1
+        if self.wind_level > 0.01:
+            channel.set_volume(self.wind_level * self.master)
+            if not channel.get_busy():
+                channel.play(self.wind_sound, loops=-1)
+        elif channel.get_busy():
+            channel.stop()
+
+    def whoosh(self, closeness=1.0):
+        """A car goes past. `closeness` 0..1 makes it louder when it is faster or nearer."""
+        self.play("whoosh", WHOOSH_VOLUME * min(1.0, max(0.15, closeness)))
+
+    # --- music ---------------------------------------------------------------------
 
     def set_music(self, wanted):
         """Play (or stop) the looping menu music."""
@@ -124,9 +211,9 @@ class Sounds:
     def _start_music(self):
         if self.music_sound is None:
             self._music_thread.join()            # normally long done by now
-            self.music_sound = pygame.mixer.Sound(buffer=self.music_data)
+            self.music_sound = self.make_sound(self.music_data)
         channel = self.channels[MUSIC]
-        channel.set_volume(MUSIC_VOLUME)
+        channel.set_volume(MUSIC_VOLUME * self.master / MASTER_CAP)
         if not channel.get_busy():
             channel.play(self.music_sound, loops=-1)
 

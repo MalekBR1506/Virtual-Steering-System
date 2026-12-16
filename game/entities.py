@@ -59,3 +59,4 @@ class Vehicle(Car):
         self.dist = dist
         self.speed = speed
         self.passed = False  # True once the player has overtaken it
+        self.whooshed = False  # True once it has gone past the player (for the sound)

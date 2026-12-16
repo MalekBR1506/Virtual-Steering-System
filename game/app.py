@@ -70,7 +70,7 @@ class App:
         self.game = Game()
         self.game.best = storage.load_best()
         self.countdown = Countdown()
-        self.sounds = Sounds(muted=storage.load_muted())
+        self.sounds = Sounds(muted=storage.load_muted(), volume=storage.load_volume())
         self.sound_buttons = {
             "menu": SoundButton((s.WIDTH - 56, 14, 42, 42)),
             "game": SoundButton((s.WIDTH - 50, 254, 40, 40)),
@@ -89,7 +89,7 @@ class App:
         self.gamepad_screen = screens.GamepadScreen(self.fonts, backdrop)
         camera_index, resolution = storage.load_camera()
         self.settings_screen = SettingsScreen(self.fonts, backdrop, camera_index, resolution,
-                                              on_change=self.save_settings)
+                                              on_change=self.save_settings, sounds=self.sounds)
         self.preview_mode = min(max(0, int(storage.load_data().get("preview_size", 0) or 0)),
                                 len(PREVIEW_WIDTHS) - 1)
         self.gamepad = None
@@ -128,6 +128,8 @@ class App:
     def save_settings(self):
         screen = self.settings_screen
         storage.save_camera(screen.camera_index, screen.resolution)
+        storage.save_volume(self.sounds.volume)
+        storage.save_muted(self.sounds.muted)
 
     def cycle_preview(self):
         """C: switch the webcam preview between medium, large and small."""
@@ -373,7 +375,7 @@ class App:
     def update(self, dt):
         self.fade = max(0.0, self.fade - dt / 0.25)
         self.toast_time = max(0.0, self.toast_time - dt)
-        self.update_audio()
+        self.update_audio(dt)
         if self.state == MENU:
             self.menu.update(dt)
         elif self.state == HOWTO:
@@ -387,18 +389,23 @@ class App:
         else:
             self.update_game(dt)
 
-    def update_audio(self):
-        """Music in the menus, engine and tyre noise while driving."""
+    def update_audio(self, dt=1 / 60):
+        """Music in the menus; engine, tyres, wind and passing cars while driving."""
         sounds, game = self.sounds, self.game
         sounds.set_music(self.state in (MENU, HOWTO, CALIBRATE, SETTINGS))
         if self.state in (COUNTDOWN, PLAY):
-            ratio = game.speed / s.MAX_SPEED if self.state == PLAY else 0.0
-            sounds.update_engine(ratio, game.throttle if self.state == PLAY else 0.0)
-            braking = self.state == PLAY and game.throttle < 0 and not game.hands_lost
-            sounds.update_screech(braking, ratio)
+            playing = self.state == PLAY
+            ratio = game.speed / s.MAX_SPEED if playing else 0.0
+            sounds.update_engine(ratio, game.throttle if playing else 0.0, dt)
+            braking = playing and game.throttle < 0 and not game.hands_lost
+            sounds.update_tyres(braking, ratio, dt)
+            sounds.update_wind(ratio)
+            for closeness in game.passes if playing else ():
+                sounds.whoosh(closeness)
         else:
             sounds.stop_engine()
-            sounds.update_screech(False, 0.0)
+            sounds.update_tyres(False, 0.0, dt)
+            sounds.update_wind(0.0)
 
     def read_controls(self):
         """Return (steer, throttle, hands_lost, ready) from the webcam or the keyboard."""

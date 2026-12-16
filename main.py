@@ -4,12 +4,10 @@ import argparse
 import pygame
 
 from game import settings as s
-from game.hud import draw_controls_hud
+from game.hud import Hud
 from game.game import GAME_OVER, PLAYING, Game
 from game.preview import draw_preview
-
-HELP_KEYBOARD = "K: webcam   Up: drive   Down: brake   Left/Right: steer   P: pause"
-HELP_WEBCAM = "Both fists: drive   Open a hand: brake   K: keyboard   P: pause"
+from game.theme import Fonts
 
 
 def keyboard_controls(keys):
@@ -28,10 +26,10 @@ def start_hand_controller():
 
 def draw_overlay(screen, font, text, y, color=(255, 255, 255)):
     image = font.render(text, True, color)
-    rect = image.get_rect(midbottom=(s.WIDTH // 2, y))
-    shade = pygame.Surface((rect.width + 16, rect.height + 6), pygame.SRCALPHA)
-    shade.fill((0, 0, 0, 150))
-    screen.blit(shade, (rect.x - 8, rect.y - 3))
+    rect = image.get_rect(center=(s.WIDTH // 2, y))
+    shade = pygame.Surface((rect.width + 32, rect.height + 14), pygame.SRCALPHA)
+    pygame.draw.rect(shade, (0, 0, 0, 160), shade.get_rect(), border_radius=10)
+    screen.blit(shade, (rect.x - 16, rect.y - 7))
     screen.blit(image, rect)
 
 
@@ -46,9 +44,8 @@ def main():
     screen = pygame.display.set_mode((s.WIDTH, s.HEIGHT))
     pygame.display.set_caption("Virtual Steering System")
     clock = pygame.time.Clock()
-    font = pygame.font.SysFont("arial", 20, bold=True)
-    small_font = pygame.font.SysFont("arial", 16, bold=True)
-    big_font = pygame.font.SysFont("arial", 56, bold=True)
+    fonts = Fonts()
+    hud = Hud(fonts)
     game = Game()
     paused = False
     notice = ""
@@ -90,15 +87,15 @@ def main():
             steer, throttle = keyboard_controls(pygame.key.get_pressed())
             game.update(dt, steer, throttle)
 
-        game.draw(screen, font, big_font)
+        game.draw(screen, fonts.medium, fonts.title)
         draw_preview(screen, preview)
-        draw_controls_hud(screen, font, game.steer, angle, gesture, game.speed_kmh)
+        hud.draw(screen, game, angle, gesture, controller is not None)
         if paused:
-            draw_overlay(screen, big_font, "PAUSED", s.HEIGHT // 2)
+            draw_overlay(screen, fonts.title, "PAUSED", s.PLAY_HEIGHT // 2)
         if controller and preview is None:
-            draw_overlay(screen, font, "Starting camera...", s.HEIGHT // 2 + 80)
-        draw_overlay(screen, small_font, notice or (HELP_WEBCAM if controller else HELP_KEYBOARD),
-                     s.HEIGHT - 8, (255, 150, 150) if notice else (255, 255, 255))
+            draw_overlay(screen, fonts.medium, "Starting camera...", s.PLAY_HEIGHT // 2 + 80)
+        if notice:
+            draw_overlay(screen, fonts.body, notice, 30, (255, 150, 150))
         pygame.display.flip()
     if controller:
         controller.stop()

@@ -142,31 +142,22 @@ class Game:
         for vehicle in self.traffic:
             vehicle.draw(surface)
         self.player.draw(surface, tilt=self.steer * 18)
-        self._draw_hud(surface, font)
         if self.hands_lost and self.state == PLAYING:
-            self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 280)
-            self._center_text(surface, font, "Place both hands in view", (255, 200, 200), 330)
+            self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 250)
+            self._center_text(surface, font, "Place both hands in view", (255, 200, 200), 300)
         if self.state == GAME_OVER:
             self._draw_game_over(surface, font, big_font)
-
-    def _draw_hud(self, surface, font):
-        panel = pygame.Surface((170, 74), pygame.SRCALPHA)
-        panel.fill((0, 0, 0, 140))
-        surface.blit(panel, (10, 10))
-        surface.blit(font.render(f"Score  {int(self.score)}", True, (255, 255, 255)), (20, 16))
-        surface.blit(font.render(f"Speed  {self.speed_kmh} km/h", True, (255, 255, 255)), (20, 40))
-        surface.blit(font.render(f"Best  {self.best}", True, (200, 200, 200)), (20, 62))
 
     def _center_text(self, surface, font, text, color, y):
         img = font.render(text, True, color)
         surface.blit(img, img.get_rect(center=(s.WIDTH // 2, y)))
 
     def _draw_game_over(self, surface, font, big_font):
-        shade = pygame.Surface((s.WIDTH, s.HEIGHT), pygame.SRCALPHA)
+        shade = pygame.Surface((s.WIDTH, s.PLAY_HEIGHT), pygame.SRCALPHA)
         shade.fill((0, 0, 0, 150))
         surface.blit(shade, (0, 0))
-        self._center_text(surface, big_font, "GAME OVER", (255, 80, 80), s.HEIGHT // 2 - 40)
+        self._center_text(surface, big_font, "GAME OVER", (255, 80, 80), s.PLAY_HEIGHT // 2 - 40)
         self._center_text(surface, font, f"Score: {int(self.score)}", (255, 255, 255),
-                          s.HEIGHT // 2 + 10)
+                          s.PLAY_HEIGHT // 2 + 10)
         self._center_text(surface, font, "Press R or Enter to restart", (220, 220, 220),
-                          s.HEIGHT // 2 + 45)
+                          s.PLAY_HEIGHT // 2 + 45)

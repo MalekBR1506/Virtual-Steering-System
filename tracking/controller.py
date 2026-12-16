@@ -1,4 +1,5 @@
 """Runs webcam capture and hand tracking in a background thread."""
+import math
 import threading
 import time
 
@@ -7,6 +8,7 @@ import cv2
 from steering.angle import palm_center
 from steering.controls import ControlMapper, Controls
 from tracking.hand_tracker import HandTracker, draw_hands
+from tracking.overlay import draw_wheel
 from tracking.webcam import Webcam
 
 PREVIEW_SIZE = (240, 180)
@@ -77,8 +79,10 @@ class HandController:
         if hands.both:
             a = palm_center(hands.left)
             b = palm_center(hands.right)
-            cv2.line(frame, (int(a[0] * w), int(a[1] * h)),
-                     (int(b[0] * w), int(b[1] * h)), (255, 200, 0), 4)
+            pa, pb = (a[0] * w, a[1] * h), (b[0] * w, b[1] * h)
+            center = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)
+            radius = math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / 2
+            draw_wheel(frame, center, radius, controls.angle)
         small = cv2.resize(frame, PREVIEW_SIZE)
         if controls.hands_lost:
             text, color = "Hands lost", (60, 60, 255)

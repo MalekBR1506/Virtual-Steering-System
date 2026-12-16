@@ -1,36 +1,118 @@
-"""Control HUD: steering angle bar, current gesture and speed."""
+"""In-game HUD: stats, controls help, steering bar, steering wheel, gesture and speed."""
 import pygame
 
 from game import settings as s
+from game import theme
+from steering.wheel import wheel_geometry
 
-PANEL = pygame.Rect(10, s.HEIGHT - 120, 250, 100)
-BAR = pygame.Rect(PANEL.x + 12, PANEL.y + 34, PANEL.width - 24, 16)
+BAR_TOP = s.PLAY_HEIGHT
+WHEEL_CENTER = (s.WIDTH // 2, BAR_TOP + s.HUD_HEIGHT // 2)
+WHEEL_RADIUS = 46
+MAX_WHEEL_ANGLE = 120
+
 GESTURE_COLORS = {
-    "DRIVE": (80, 220, 100),
-    "BRAKE": (240, 90, 90),
-    "HOLD": (240, 200, 60),
-    "NO HANDS": (190, 190, 190),
-    "KEYS": (120, 180, 255),
+    "DRIVE": theme.GOOD,
+    "BRAKE": theme.BAD,
+    "HOLD": theme.WARN,
+    "NO HANDS": theme.TEXT_DIM,
+    "KEYS": theme.INFO,
 }
 
+HELP_WEBCAM = ["Both fists: drive", "Open a hand: brake", "Tilt hands: steer",
+               "No hands: slow down"]
+HELP_KEYBOARD = ["Up: drive", "Down: brake", "Left / Right: steer"]
 
-def draw_controls_hud(surface, font, steer, angle, gesture, speed_kmh):
-    """Draw the panel. steer is -1..1, angle in degrees, gesture a label."""
-    panel = pygame.Surface(PANEL.size, pygame.SRCALPHA)
-    panel.fill((0, 0, 0, 160))
-    surface.blit(panel, PANEL.topleft)
 
-    white = (255, 255, 255)
-    surface.blit(font.render(f"Steering {angle:+.0f}\N{DEGREE SIGN}", True, white),
-                 (PANEL.x + 12, PANEL.y + 8))
-    pygame.draw.rect(surface, (70, 70, 70), BAR, border_radius=6)
-    half = BAR.width // 2
-    fill = int(abs(steer) * half)
-    left = BAR.centerx if steer >= 0 else BAR.centerx - fill
-    pygame.draw.rect(surface, (255, 200, 0), (left, BAR.y, fill, BAR.height), border_radius=6)
-    pygame.draw.line(surface, white, (BAR.centerx, BAR.y - 3), (BAR.centerx, BAR.bottom + 3), 2)
+def draw_wheel(surface, center, radius, angle_deg):
+    """Draw an anti-aliased steering wheel turned angle_deg degrees clockwise."""
+    scale = 3  # draw large, then shrink for smooth edges
+    size = int(radius * 2 * scale + 12 * scale)
+    layer = pygame.Surface((size, size), pygame.SRCALPHA)
+    mid = (size / 2, size / 2)
+    wheel = wheel_geometry(mid, radius * scale, angle_deg)
+    rim = int(wheel.rim_width)
+    pygame.draw.circle(layer, (0, 0, 0, 90), (mid[0] + 3 * scale, mid[1] + 4 * scale),
+                       wheel.radius)
+    for inner, outer in wheel.spokes:
+        pygame.draw.line(layer, (96, 98, 110), inner, outer, int(rim * 0.9))
+    pygame.draw.circle(layer, (34, 35, 42), mid, wheel.radius)
+    pygame.draw.circle(layer, (0, 0, 0, 0), mid, wheel.radius - rim)
+    # the inner circle must not erase the spokes: draw them again over the hole
+    for inner, outer in wheel.spokes:
+        pygame.draw.line(layer, (96, 98, 110), inner, outer, int(rim * 0.9))
+    pygame.draw.circle(layer, (170, 172, 184), mid, wheel.radius, max(2, scale))
+    pygame.draw.circle(layer, (120, 122, 134), mid, wheel.radius - rim, max(2, scale))
+    pygame.draw.circle(layer, (58, 60, 70), mid, wheel.hub_radius)
+    pygame.draw.circle(layer, theme.ACCENT, mid, wheel.hub_radius, max(2, scale))
+    pygame.draw.circle(layer, (200, 202, 212), mid, wheel.hub_radius * 0.3)
+    pygame.draw.line(layer, (235, 60, 60), wheel.marker[0], wheel.marker[1], int(rim * 0.8))
+    small = pygame.transform.smoothscale(layer, (size // scale, size // scale))
+    surface.blit(small, small.get_rect(center=center))
 
-    color = GESTURE_COLORS.get(gesture, white)
-    surface.blit(font.render("Gesture", True, white), (PANEL.x + 12, PANEL.y + 60))
-    surface.blit(font.render(gesture, True, color), (PANEL.x + 100, PANEL.y + 60))
-    surface.blit(font.render(f"{speed_kmh} km/h", True, white), (PANEL.x + 175, PANEL.y + 60))
+
+class Hud:
+    """Draws the HUD. Keeps a smoothed wheel angle so the wheel turns fluidly."""
+
+    def __init__(self, fonts):
+        self.fonts = fonts
+        self.wheel_angle = 0.0
+
+    def draw(self, surface, game, angle, gesture, webcam_mode):
+        target = max(-MAX_WHEEL_ANGLE, min(MAX_WHEEL_ANGLE, angle))
+        self.wheel_angle += (target - self.wheel_angle) * 0.35
+
+        self._draw_stats(surface, game)
+        self._draw_help(surface, HELP_WEBCAM if webcam_mode else HELP_KEYBOARD)
+        theme.draw_panel(surface, (0, BAR_TOP, s.WIDTH, s.HUD_HEIGHT), radius=0)
+        self._draw_steering(surface, game.steer, angle)
+        draw_wheel(surface, WHEEL_CENTER, WHEEL_RADIUS, self.wheel_angle)
+        self._draw_gesture_and_speed(surface, game, gesture)
+
+    def _draw_stats(self, surface, game):
+        f = self.fonts
+        theme.draw_panel(surface, (16, 16, 230, 130))
+        rows = [
+            ("SCORE", f"{int(game.score)}"),
+            ("DISTANCE", f"{int(game.distance_m)} m"),
+            ("BEST", f"{max(game.best, int(game.score))}"),
+        ]
+        for i, (label, value) in enumerate(rows):
+            y = 28 + i * 38
+            theme.draw_text(surface, f.small, label, theme.TEXT_DIM, (34, y + 6))
+            theme.draw_text(surface, f.medium, value, theme.TEXT, (214, y), "topright")
+
+    def _draw_help(self, surface, lines):
+        f = self.fonts
+        height = 40 + len(lines) * 24
+        theme.draw_panel(surface, (16, 160, 230, height))
+        theme.draw_text(surface, f.small, "CONTROLS", theme.TEXT_DIM, (34, 172))
+        for i, line in enumerate(lines):
+            theme.draw_text(surface, f.small, line, theme.TEXT, (34, 198 + i * 24))
+
+    def _draw_steering(self, surface, steer, angle):
+        f = self.fonts
+        theme.draw_text(surface, f.small, "STEERING", theme.TEXT_DIM, (40, BAR_TOP + 24))
+        theme.draw_text(surface, f.medium, f"{angle:+.0f}\N{DEGREE SIGN}", theme.TEXT,
+                        (330, BAR_TOP + 16), "topright")
+        bar = pygame.Rect(40, BAR_TOP + 62, 290, 14)
+        pygame.draw.rect(surface, (60, 63, 76), bar, border_radius=7)
+        half = bar.width // 2
+        fill = int(abs(steer) * half)
+        left = bar.centerx if steer >= 0 else bar.centerx - fill
+        if fill:
+            pygame.draw.rect(surface, theme.ACCENT, (left, bar.y, fill, bar.height),
+                             border_radius=7)
+        pygame.draw.line(surface, theme.TEXT, (bar.centerx, bar.y - 4),
+                         (bar.centerx, bar.bottom + 4), 2)
+
+    def _draw_gesture_and_speed(self, surface, game, gesture):
+        f = self.fonts
+        color = GESTURE_COLORS.get(gesture, theme.TEXT)
+        theme.draw_text(surface, f.small, "GESTURE", theme.TEXT_DIM, (630, BAR_TOP + 24))
+        theme.draw_text(surface, f.large, gesture, color, (630, BAR_TOP + 44))
+        theme.draw_text(surface, f.small, "SPEED", theme.TEXT_DIM, (s.WIDTH - 40, BAR_TOP + 24),
+                        "topright")
+        theme.draw_text(surface, f.large, f"{game.speed_kmh}", theme.TEXT,
+                        (s.WIDTH - 90, BAR_TOP + 44), "topright")
+        theme.draw_text(surface, f.small, "km/h", theme.TEXT_DIM, (s.WIDTH - 40, BAR_TOP + 70),
+                        "topright")

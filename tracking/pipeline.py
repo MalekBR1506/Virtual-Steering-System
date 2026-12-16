@@ -96,3 +96,4 @@ class Stats:
     inference_ms: float = 0.0     # time MediaPipe needs per frame
     confidence: float = None      # hand-tracking confidence 0..1, None without hands
     dropped: int = 0              # frames skipped because inference was busy
+    camera_size: tuple = None     # (width, height) the camera delivers

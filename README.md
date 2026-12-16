@@ -37,6 +37,9 @@ Steer a car in a pseudo-3D arcade racing game by holding your hands up to the we
 - Realistic traffic: every car has its own speed, so braking lets them pull away and speeding up catches them
 - Start screen, illustrated How to play, 3-2-1-GO countdown with sound, pause, restart and game over menus
 - HUD with speed, score, distance, steering angle, gesture (DRIVE / BRAKE / NO HANDS) and a best score saved on your computer
+- Wide camera view: the webcam opens at its widest native mode (1920x1080, 1280x720, then 640x480) and the whole picture goes to MediaPipe, never cropped
+- Framing guide on the preview: two hand zones, "Move back" when a hand touches the edge or is too close, "Good position" when both hands are fully visible
+- Settings screen: choose the camera and the resolution (saved)
 - Keyboard mode for when there is no webcam
 - Gamepad mode: use your hands in any PC racing game through a virtual Xbox controller (Windows)
 - Engine, tyre and crash sounds and menu music, all generated in code
@@ -81,7 +84,7 @@ On the start screen choose **Start** for hand tracking (after a 2 second calibra
 | Open one or both hands | Brake |
 | Hands out of view | Car slows down, "Hands lost" |
 
-Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands in view, and face a light source.
+Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands in view, and face a light source. The preview shows two hand zones and tells you to "Move back" if a hand touches the edge of the picture or is too close. If your camera is not the first one, or the picture looks cropped, open **Settings** from the menu to pick another camera or resolution, then use **Check the picture**.
 
 | Key | Action |
 | --- | --- |
@@ -89,6 +92,7 @@ Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands i
 | Left / Right | Steer (keyboard mode) |
 | P or Esc | Pause |
 | M | Mute / unmute |
+| C | Webcam preview size: medium, large, small |
 | F3 | Debug overlay (FPS, latency, tracking confidence) |
 | R | Restart (with countdown) |
 | Up / Down, Enter, mouse | Move through and pick menu items |

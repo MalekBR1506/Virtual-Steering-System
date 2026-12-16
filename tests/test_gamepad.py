@@ -9,6 +9,7 @@ from gamepad.preview import BAR_HEIGHT, WIDTH, compose
 from steering.calibration import Calibration
 from steering.controls import Controls
 from tracking.pipeline import Stats
+from tracking.framing import NO_HANDS, Framing
 
 
 def test_mapping_steering_drive_and_brake():
@@ -110,6 +111,9 @@ class FakeController:
 
     def get(self):
         return self.controls, None
+
+    def get_framing(self):
+        return Framing(NO_HANDS)
 
     def get_hands(self):
         return None

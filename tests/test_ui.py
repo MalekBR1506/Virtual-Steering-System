@@ -62,8 +62,8 @@ def test_menu_screen_actions_and_escape():
     assert screen.handle_event(key(pygame.K_RETURN)) == screens.START
     assert screen.handle_event(key(pygame.K_ESCAPE)) == screens.QUIT
     labels = [b.label for b in screen.menu.buttons]
-    assert labels == ["Start", "How to play", "Recalibrate", "Control a PC game", "Keyboard mode",
-                      "Quit"]
+    assert labels == ["Start", "How to play", "Recalibrate", "Control a PC game", "Settings",
+                      "Keyboard mode", "Quit"]
 
 
 def test_screens_draw_without_errors():
@@ -92,7 +92,7 @@ def test_app_flow_between_screens():
     assert app.state == app_module.HOWTO
     app.handle_event(key(pygame.K_ESCAPE))
     assert app.state == app_module.MENU
-    for _ in range(3):
+    for _ in range(4):
         app.handle_event(key(pygame.K_DOWN))      # Keyboard mode (menu remembers its place)
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.COUNTDOWN
@@ -110,7 +110,7 @@ def test_app_flow_between_screens():
 
 def test_menu_quit_stops_the_app():
     app = app_module.App()
-    for _ in range(5):
+    for _ in range(6):
         app.handle_event(key(pygame.K_DOWN))
     app.handle_event(key(pygame.K_RETURN))
     assert app.running is False

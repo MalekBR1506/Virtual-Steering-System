@@ -17,7 +17,14 @@ def compose(preview_rgb, state, gesture):
         cv2.putText(top, "Starting camera...", (24, 96), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
                     (200, 200, 200), 1)
     else:
-        top = cv2.cvtColor(cv2.resize(preview_rgb, (WIDTH, 180)), cv2.COLOR_RGB2BGR)
+        # keep the camera's proportions; 16:9 and 4:3 pictures both fit the same box
+        h, w = preview_rgb.shape[:2]
+        scale = min(WIDTH / w, 180 / h)
+        size = (max(1, round(w * scale)), max(1, round(h * scale)))
+        top = np.zeros((180, WIDTH, 3), np.uint8)
+        picture = cv2.cvtColor(cv2.resize(preview_rgb, size), cv2.COLOR_RGB2BGR)
+        y, x = (180 - size[1]) // 2, (WIDTH - size[0]) // 2
+        top[y:y + size[1], x:x + size[0]] = picture
     bar = np.full((BAR_HEIGHT, WIDTH, 3), (30, 26, 22), np.uint8)
     # steering: left stick, centred bar
     cv2.putText(bar, "Stick", (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)

@@ -141,8 +141,8 @@ class Game:
     def draw(self, surface, font, big_font):
         self.road.draw(surface, self)
         if self.hands_lost and self.state == PLAYING:
-            self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 250)
-            self._center_text(surface, font, "Place both hands in view", (255, 200, 200), 300)
+            self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 385)
+            self._center_text(surface, font, "Place both hands in view", (255, 200, 200), 430)
 
     def _center_text(self, surface, font, text, color, y):
         img = font.render(text, True, color)

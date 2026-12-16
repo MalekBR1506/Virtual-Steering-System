@@ -7,16 +7,20 @@ from game.countdown import Countdown
 from game.debug import DebugOverlay
 from game.game import GAME_OVER, Game
 from game.hud import Hud
-from game.preview import draw_preview
+from game.preview import PREVIEW_WIDTHS, draw_preview, draw_status, idle_framing
+from game import settings_screen
+from game.settings_screen import SettingsScreen
 from game.sound import Sounds
 from game.theme import Fonts
 from game.ui import Button, Menu, SoundButton
 from steering.calibration import Calibrator
+from tracking.webcam import parse_resolution
 
 MENU = "menu"
 HOWTO = "howto"
 CALIBRATE = "calibrate"
 GAMEPAD = "gamepad"
+SETTINGS = "settings"
 COUNTDOWN = "countdown"
 PLAY = "play"
 PAUSED = "paused"
@@ -49,7 +53,8 @@ def open_gamepad_preview():
 def start_hand_controller():
     """Start webcam tracking in the background (the window opens right away)."""
     from tracking.controller import HandController
-    controller = HandController()
+    index, resolution = storage.load_camera()
+    controller = HandController(index, parse_resolution(resolution))
     controller.start()
     return controller
 
@@ -82,6 +87,11 @@ class App:
         self.howto = screens.HowToScreen(self.fonts, backdrop)
         self.calibration_screen = screens.CalibrationScreen(self.fonts, backdrop)
         self.gamepad_screen = screens.GamepadScreen(self.fonts, backdrop)
+        camera_index, resolution = storage.load_camera()
+        self.settings_screen = SettingsScreen(self.fonts, backdrop, camera_index, resolution,
+                                              on_change=self.save_settings)
+        self.preview_mode = min(max(0, int(storage.load_data().get("preview_size", 0) or 0)),
+                                len(PREVIEW_WIDTHS) - 1)
         self.gamepad = None
         self.gamepad_window = None
         self.gamepad_state = (0.0, 0.0, 0.0)
@@ -115,6 +125,17 @@ class App:
 
     # --- state changes -------------------------------------------------------
 
+    def save_settings(self):
+        screen = self.settings_screen
+        storage.save_camera(screen.camera_index, screen.resolution)
+
+    def cycle_preview(self):
+        """C: switch the webcam preview between medium, large and small."""
+        self.preview_mode = (self.preview_mode + 1) % len(PREVIEW_WIDTHS)
+        storage.update_data(preview_size=self.preview_mode)
+        if self.controller:
+            self.controller.preview_width = PREVIEW_WIDTHS[self.preview_mode]
+
     def start_game(self, webcam):
         self.stop_controller()
         self.notice = ""
@@ -128,6 +149,7 @@ class App:
         self.stop_controller()
         self.controller = start_hand_controller()
         self.controller.large_preview = True
+        self.controller.preview_width = PREVIEW_WIDTHS[self.preview_mode]
         if self.calibration:
             self.controller.set_calibration(self.calibration)
         self.calibrator.reset()
@@ -277,6 +299,9 @@ class App:
             self.debug.toggle()
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_m:
             self.toggle_sound()
+        elif (event.type == pygame.KEYDOWN and event.key == pygame.K_c
+              and self.state in (COUNTDOWN, PLAY, PAUSED, OVER)):
+            self.cycle_preview()
         elif self.state != GAMEPAD and self.sound_button().hit(event):
             self.toggle_sound()
         elif self.state == MENU:
@@ -293,6 +318,13 @@ class App:
         elif self.state == GAMEPAD:
             if self.gamepad_screen.handle_event(event) == screens.BACK:
                 self.to_menu()
+        elif self.state == SETTINGS:
+            action = self.settings_screen.handle_event(event)
+            if action == settings_screen.BACK:
+                self.state = MENU
+            elif action == settings_screen.CHECK:
+                self.notice = ""
+                self.start_calibration("menu")
         elif self.state == PAUSED:
             if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_p):
                 self.resume()
@@ -322,6 +354,8 @@ class App:
             self.start_game(webcam=False)
         elif action == screens.HOWTO:
             self.state = HOWTO
+        elif action == screens.SETTINGS:
+            self.state = SETTINGS
         elif action == screens.QUIT:
             self.running = False
 
@@ -346,6 +380,8 @@ class App:
             self.howto.update(dt)
         elif self.state == CALIBRATE:
             self.update_calibration(dt)
+        elif self.state == SETTINGS:
+            self.settings_screen.update(dt)
         elif self.state == GAMEPAD:
             self.update_gamepad(dt)
         else:
@@ -354,7 +390,7 @@ class App:
     def update_audio(self):
         """Music in the menus, engine and tyre noise while driving."""
         sounds, game = self.sounds, self.game
-        sounds.set_music(self.state in (MENU, HOWTO, CALIBRATE))
+        sounds.set_music(self.state in (MENU, HOWTO, CALIBRATE, SETTINGS))
         if self.state in (COUNTDOWN, PLAY):
             ratio = game.speed / s.MAX_SPEED if self.state == PLAY else 0.0
             sounds.update_engine(ratio, game.throttle if self.state == PLAY else 0.0)
@@ -418,10 +454,13 @@ class App:
             self.howto.draw(self.screen)
         elif self.state == GAMEPAD:
             self.gamepad_screen.draw(self.screen, self.gamepad_state)
+        elif self.state == SETTINGS:
+            self.settings_screen.draw(self.screen)
         elif self.state == CALIBRATE:
             preview = self.controller.get()[1] if self.controller else None
+            current = self.controller.get_framing() if self.controller else idle_framing()
             self.calibration_screen.draw(self.screen, self.calibrator, preview,
-                                         can_skip=self.calibration is not None)
+                                         can_skip=self.calibration is not None, framing=current)
         else:
             self.draw_game()
         if self.state != GAMEPAD:
@@ -438,7 +477,7 @@ class App:
     def draw_game(self):
         f = self.fonts
         self.game.draw(self.screen, f.medium, f.large)
-        draw_preview(self.screen, self.preview)
+        self.layout_hud(draw_preview(self.screen, self.preview))
         self.hud.draw(self.screen, self.game, self.angle, self.gesture, self.controller is not None)
         if self.state in (COUNTDOWN, PLAY):
             for button in self.hud_buttons:
@@ -454,6 +493,18 @@ class App:
             self.draw_dialog("PAUSED", self.pause_menu)
         elif self.state == OVER:
             self.draw_game_over()
+
+    def layout_hud(self, preview_rect):
+        """Place the framing status, the buttons and the sound icon under the camera picture."""
+        bottom = preview_rect.bottom if preview_rect else 190
+        y = bottom + 8
+        if self.controller:
+            current = self.controller.get_framing() if self.preview is not None else idle_framing()
+            draw_status(self.screen, self.fonts.small, current, (s.WIDTH - 10, y))
+            y += 38
+        for button, x in zip(self.hud_buttons, (s.WIDTH - 250, s.WIDTH - 125)):
+            button.rect.topleft = (x, y)
+        self.sound_buttons["game"].rect.topleft = (s.WIDTH - 50, y + 48)
 
     def draw_dialog(self, title, menu):
         shade = pygame.Surface((s.WIDTH, s.HEIGHT), pygame.SRCALPHA)

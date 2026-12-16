@@ -3,7 +3,7 @@ import pygame
 
 from game import theme
 
-PANEL = pygame.Rect(262, 16, 232, 0)
+PANEL = pygame.Rect(262, 16, 200, 0)
 
 
 def level_color(value, good, bad, higher_is_better=True):
@@ -23,6 +23,8 @@ def lines_for(fps, stats):
     if stats is None:
         rows.append(("Camera", "keyboard mode", theme.TEXT_DIM))
         return rows
+    if stats.camera_size:
+        rows.append(("Picture", "%dx%d" % stats.camera_size, theme.TEXT_DIM))
     rows += [
         ("Camera", f"{stats.capture_fps:.0f} fps", level_color(stats.capture_fps, 25, 15)),
         ("Tracking", f"{stats.tracking_fps:.0f} fps", level_color(stats.tracking_fps, 25, 15)),

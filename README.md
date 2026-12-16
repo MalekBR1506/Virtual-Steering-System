@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/python-3.10%20%E2%80%93%203.12-blue)
 [![License](https://img.shields.io/badge/license-All%20rights%20reserved-red)](LICENSE)
 
-Steer a car in a top-down Pygame driving game by holding your hands up to the webcam like a steering wheel. Both hands are tracked in real time with OpenCV and MediaPipe, and the angle of the line between them is the steering angle.
+Steer a car in a pseudo-3D arcade racing game by holding your hands up to the webcam like a steering wheel. Both hands are tracked in real time with OpenCV and MediaPipe, and the angle of the line between them is the steering angle.
 
 ![Demo](docs/demo.gif)
 
@@ -21,10 +21,16 @@ Steer a car in a top-down Pygame driving game by holding your hands up to the we
 | --- | --- |
 | ![Gameplay](docs/screenshots/gameplay-keyboard.png) | ![Game over](docs/screenshots/game-over.png) |
 
+| Calibration |
+| --- |
+| ![Calibration](docs/screenshots/calibration.png) |
+
 > Screenshot placeholder: add a webcam-mode capture (preview with the steering wheel on your hands) as `docs/screenshots/gameplay-webcam.png`.
 
 ## Features
 
+- Arcade-style pseudo-3D road with curves, hills, roadside trees, lamp posts and signs; traffic and your car are scaled by distance
+- Calibration ("hold your hands straight for 2 seconds"): your own neutral angle and hand distance are saved and used for steering; Recalibrate from the menu
 - Steering from the angle between your two hands: proportional, with a dead zone and smoothing, and the car straightens when your hands are level
 - Wheel-like controls: grip (two fists) to drive, open a hand to brake, no hands and the car slows down ("Hands lost - place both hands in view")
 - Steering wheel drawn between your hands in the webcam preview, and a matching wheel in the game HUD
@@ -32,6 +38,10 @@ Steer a car in a top-down Pygame driving game by holding your hands up to the we
 - Start screen, illustrated How to play, 3-2-1-GO countdown with sound, pause, restart and game over menus
 - HUD with speed, score, distance, steering angle, gesture (DRIVE / BRAKE / NO HANDS) and a best score saved on your computer
 - Keyboard mode for when there is no webcam
+- Gamepad mode: use your hands in any PC racing game through a virtual Xbox controller (Windows)
+- Engine, tyre and crash sounds and menu music, all generated in code
+- Webcam capture and hand tracking in separate threads with a latest-frame slot, so slow tracking never adds delay; F3 debug overlay with FPS, latency and tracking confidence
+- Gesture evaluation script with a confusion matrix
 
 ## Setup
 
@@ -58,7 +68,7 @@ python main.py --keyboard   # skip the menu, keyboard mode
 python -m tracking.demo     # webcam and landmarks only (press q to quit)
 ```
 
-On the start screen choose **Start** for hand tracking or **Keyboard mode**. If the webcam cannot be opened the game switches to keyboard mode and tells you why.
+On the start screen choose **Start** for hand tracking (after a 2 second calibration, Enter skips it once you have calibrated) or **Keyboard mode**. If the webcam cannot be opened the game switches to keyboard mode and tells you why.
 
 ## Controls
 
@@ -78,6 +88,8 @@ Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands i
 | Up / Down | Drive / brake (keyboard mode) |
 | Left / Right | Steer (keyboard mode) |
 | P or Esc | Pause |
+| M | Mute / unmute |
+| F3 | Debug overlay (FPS, latency, tracking confidence) |
 | R | Restart (with countdown) |
 | Up / Down, Enter, mouse | Move through and pick menu items |
 
@@ -142,9 +154,11 @@ Results (to be filled in with the numbers and `docs/evaluation/confusion_matrix.
 ## Project layout
 
 ```
-tracking/   webcam capture, MediaPipe hand detection, webcam overlay, background controller thread
-steering/   steering angle, smoothing, gesture detection, wheel geometry, hands-to-controls mapping
-game/       road, cars and traffic, game rules, HUD, menus, countdown, sounds, app state machine
+tracking/   webcam capture, MediaPipe hand detection, webcam overlay, threaded capture/inference pipeline
+steering/   steering angle, calibration, smoothing, gesture detection, wheel geometry, hands-to-controls mapping
+game/       pseudo-3D road, cars and traffic, game rules, HUD, menus, countdown, sound synthesis, app state machine
+gamepad/    virtual Xbox 360 controller output and its always-on-top preview window
+eval/       gesture evaluation script, clip recorder, test clips (eval/data/)
 tests/      unit tests (no webcam needed)
 main.py     entry point
 ```

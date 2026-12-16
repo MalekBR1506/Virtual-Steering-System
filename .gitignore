@@ -13,3 +13,10 @@ coverage.xml
 htmlcov/
 build/
 dist/
+
+# Evaluation clips (large files)
+eval/data/**/*.mp4
+eval/data/**/*.avi
+eval/data/**/*.mov
+eval/data/**/*.mkv
+eval/data/**/*.webm

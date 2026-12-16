@@ -117,7 +117,7 @@ in the menu: the program plugs in a virtual Xbox 360 controller and sends your h
 Setup (Windows only, once):
 
 1. Install the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (it provides the virtual controller) and restart if the installer asks.
-2. `pip install vgamepad` (already part of `requirements.txt` on Windows).
+2. `pip install vgamepad` (already part of `requirements.txt` on Windows). Its installer offers to install the ViGEmBus driver too if it is missing; to skip that, set `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` first.
 
 Use it:
 

@@ -18,6 +18,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install dependencies
+        # vgamepad would otherwise open the (interactive) ViGEmBus driver installer
+        env:
+          VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
         run: pip install -r requirements.txt pyinstaller
       - name: Run tests
         run: pytest

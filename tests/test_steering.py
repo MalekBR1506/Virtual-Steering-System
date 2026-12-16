@@ -102,3 +102,54 @@ def test_controller_reset_clears_state():
     c.reset()
     assert c.angle == 0.0
     assert c.update(make_hand(0.2, 0.5), make_hand(0.8, 0.5)) == 0
+
+
+# --- Direction: what the user does, as seen on the mirrored image -------------
+
+def user_hands(left_y, right_y):
+    """Hands as the mirrored camera sees them: user's left hand on the left side."""
+    return make_hand(0.25, left_y), make_hand(0.75, right_y)
+
+
+def test_turning_wheel_clockwise_steers_right():
+    # Right hand goes down, left hand goes up.
+    left, right = user_hands(0.4, 0.6)
+    assert SteeringController(alpha=1.0).update(left, right) > 0
+
+
+def test_turning_wheel_counter_clockwise_steers_left():
+    left, right = user_hands(0.6, 0.4)
+    assert SteeringController(alpha=1.0).update(left, right) < 0
+
+
+def test_level_hands_go_straight():
+    left, right = user_hands(0.5, 0.5)
+    assert SteeringController(alpha=1.0).update(left, right) == 0
+
+
+def test_steering_is_proportional():
+    small = SteeringController(alpha=1.0).update(*user_hands(0.47, 0.53))
+    medium = SteeringController(alpha=1.0).update(*user_hands(0.43, 0.57))
+    large = SteeringController(alpha=1.0).update(*user_hands(0.3, 0.7))
+    assert 0 < small < medium < large <= 1.0
+
+
+def test_small_tilt_gives_small_turn():
+    # About 10 degrees of tilt must be well below full steering.
+    assert SteeringController(alpha=1.0).update(*user_hands(0.4, 0.4 + 0.5 * 0.1763 * 0.75)) < 0.3
+
+
+def test_car_straightens_when_hands_level_again():
+    c = SteeringController()
+    for _ in range(10):
+        c.update(*user_hands(0.3, 0.7))
+    assert c.update(*user_hands(0.5, 0.5)) > 0  # still easing back
+    for _ in range(6):
+        value = c.update(*user_hands(0.5, 0.5))
+    assert value == 0
+
+
+def test_curve_keeps_full_lock_at_max_tilt():
+    assert normalize(45, 4, 40, curve=1.5) == 1.0
+    assert normalize(-45, 4, 40, curve=1.5) == -1.0
+    assert normalize(22, 4, 40, curve=1.5) < normalize(22, 4, 40, curve=1.0)

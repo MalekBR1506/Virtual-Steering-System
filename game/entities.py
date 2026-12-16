@@ -1,0 +1,37 @@
+"""Cars on the road."""
+import pygame
+
+from game import settings as s
+
+
+class Car:
+    """A car with a centre x position and a top y position."""
+
+    def __init__(self, x, y, color):
+        self.x = x
+        self.y = y
+        self.color = color
+
+    @property
+    def rect(self):
+        return pygame.Rect(
+            int(self.x - s.CAR_WIDTH / 2), int(self.y), s.CAR_WIDTH, s.CAR_HEIGHT
+        )
+
+    def draw(self, surface):
+        r = self.rect
+        pygame.draw.rect(surface, self.color, r, border_radius=10)
+        windshield = pygame.Rect(r.x + 7, r.y + 16, r.width - 14, 18)
+        pygame.draw.rect(surface, (30, 35, 50), windshield, border_radius=4)
+        rear = pygame.Rect(r.x + 9, r.y + r.height - 22, r.width - 18, 12)
+        pygame.draw.rect(surface, (30, 35, 50), rear, border_radius=4)
+
+
+def lane_center(lane):
+    """X position of the centre of a lane (0 is leftmost)."""
+    return s.ROAD_LEFT + s.LANE_WIDTH * lane + s.LANE_WIDTH / 2
+
+
+def collides(a, b, margin=6):
+    """True if two cars overlap, ignoring a small margin around the edges."""
+    return a.rect.inflate(-margin, -margin).colliderect(b.rect.inflate(-margin, -margin))

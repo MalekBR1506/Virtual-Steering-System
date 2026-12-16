@@ -3,7 +3,7 @@ import random
 
 from game import settings as s
 from game.entities import Car, Vehicle, collides, lane_center
-from game.road import Road
+from game.road3d import Road3D
 
 PLAYING = "playing"
 GAME_OVER = "game_over"
@@ -20,7 +20,8 @@ class Game:
         self.speed = s.START_SPEED
         self.dist = 0.0          # distance the player has driven (pixels)
         self.score = 0.0
-        self.road = Road()
+        self.road = Road3D()
+        self.throttle = 0.0
         self.player = Car(lane_center(s.LANES // 2), s.PLAYER_Y, s.PLAYER_COLOR)
         self.traffic = []
         self.spawn_timer = 0.0
@@ -31,7 +32,7 @@ class Game:
 
     def _populate(self):
         """Start with a few cars already on the road ahead."""
-        for gap in (220, 440, 660, 880):
+        for gap in range(220, int(s.SPAWN_RANGE), 220):
             self._spawn(self.dist + gap)
 
     def update(self, dt, steer=0.0, throttle=0.0, hands_lost=False):
@@ -44,12 +45,12 @@ class Game:
             return
         self.hands_lost = hands_lost
         self.steer = steer
+        self.throttle = throttle
         self._update_speed(dt, throttle, hands_lost)
         self._steer(dt, steer)
 
         distance = self.speed * dt
         self.dist += distance
-        self.road.update(distance)
         self.score += distance * s.SCORE_FACTOR
         self._update_traffic(dt)
 
@@ -104,7 +105,7 @@ class Game:
             self.spawn_timer = 0.0
             ahead = sum(1 for v in self.traffic if 0 < v.dist - self.dist < s.SPAWN_RANGE)
             if ahead < s.TRAFFIC_TARGET:
-                self._spawn(self.dist + s.PLAYER_Y + s.CAR_HEIGHT)
+                self._spawn(self.dist + s.SPAWN_DISTANCE)
 
     def _keep_lane_gaps(self):
         """Traffic does not drive through itself: a fast car slows behind a slow one."""
@@ -138,10 +139,7 @@ class Game:
         return int(self.speed * s.SPEED_DISPLAY_FACTOR)
 
     def draw(self, surface, font, big_font):
-        self.road.draw(surface)
-        for vehicle in self.traffic:
-            vehicle.draw(surface)
-        self.player.draw(surface, tilt=self.steer * 18)
+        self.road.draw(surface, self)
         if self.hands_lost and self.state == PLAYING:
             self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 250)
             self._center_text(surface, font, "Place both hands in view", (255, 200, 200), 300)

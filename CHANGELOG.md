@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Pseudo-3D arcade road: perspective, curves, hills, roadside trees, poles, signs and billboards, haze, and traffic scaled by distance. The physics are unchanged.
 - Start screen (Start, How to play, Keyboard mode, Quit) with mouse and keyboard navigation.
 - Illustrated How to play screen.
 - 3, 2, 1, GO! countdown with sound before every race; the car cannot move before GO.

@@ -1,7 +1,7 @@
 """Shared colors and fonts so every screen looks the same."""
 import pygame
 
-PANEL = (14, 16, 24, 190)
+PANEL = (14, 16, 24, 215)
 PANEL_BORDER = (255, 255, 255, 40)
 TEXT = (240, 242, 248)
 TEXT_DIM = (160, 166, 180)

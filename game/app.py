@@ -68,9 +68,20 @@ class App:
             Button("Pause", PAUSE, (s.WIDTH - 250, 206, 115, 38)),
             Button("Restart", RESTART, (s.WIDTH - 125, 206, 115, 38)),
         ]
+        self.fade = 0.0
         self.state = MENU
         if keyboard:
             self.start_game(webcam=False)
+
+    @property
+    def state(self):
+        return self._state
+
+    @state.setter
+    def state(self, value):
+        if getattr(self, "_state", None) not in (None, value):
+            self.fade = 1.0   # quick fade-in on every screen change
+        self._state = value
 
     # --- state changes -------------------------------------------------------
 
@@ -179,6 +190,7 @@ class App:
                     self.do(button.action)
 
     def update(self, dt):
+        self.fade = max(0.0, self.fade - dt / 0.25)
         if self.state == MENU:
             self.menu.update(dt)
         elif self.state == HOWTO:
@@ -240,6 +252,10 @@ class App:
             self.howto.draw(self.screen)
         else:
             self.draw_game()
+        if self.fade > 0:
+            veil = pygame.Surface((s.WIDTH, s.HEIGHT))
+            veil.set_alpha(int(255 * self.fade * 0.8))
+            self.screen.blit(veil, (0, 0))
 
     def draw_game(self):
         f = self.fonts

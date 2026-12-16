@@ -13,9 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings screen in the menu: camera index and resolution (saved), plus "Check the picture".
 - Press C to switch the webcam preview between medium (a third of the window), large and small (saved).
 
+- Realistic engine sound from real recorded loops (idle, low, mid, high; CC0, credited in the README and `assets/sounds/CREDITS.md`), crossfaded and pitch-shifted by the revs. A five-gear model makes the revs rise, drop slightly at every shift and rise again.
+- A soft low-pass filter and a volume curve keep high speed from sounding harsh; the master volume is capped.
+- Settings > Sound: volume slider and sound on/off (saved).
+- Tyre noise only on hard braking at speed (a brake tap stays silent), light wind and road noise that grows with speed, and a short whoosh when a car passes.
+
 ### Changed
 - The webcam preview keeps the camera's true aspect ratio instead of being squeezed to 4:3, in the game, on the calibration screen and in the gamepad preview window.
 - The debug overlay (F3) shows the real camera resolution.
+- The synthesized engine tone is removed. The tyre screech is replaced by a soft tyre noise.
+
+### Fixed
+- Sounds played in the wrong format: `pygame.init()` opened the audio mixer as 44.1 kHz stereo, but the game's mono 22.05 kHz sounds were played as if they were stereo, so they came out several times too fast and high. The game now opens the mixer in the format its sounds are made for.
 
 ## [1.1.0] - 2026-12-16
 

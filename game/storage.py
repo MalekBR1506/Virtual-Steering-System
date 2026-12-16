@@ -76,3 +76,15 @@ def load_camera(path=None):
 
 def save_camera(index, resolution, path=None):
     update_data(path, camera_index=int(index), resolution=str(resolution))
+
+
+def load_volume(path=None, default=0.7):
+    """The saved master volume (0..1)."""
+    try:
+        return min(1.0, max(0.0, float(load_data(path).get("volume", default))))
+    except (ValueError, TypeError):
+        return default
+
+
+def save_volume(volume, path=None):
+    update_data(path, volume=round(float(volume), 2))

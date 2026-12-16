@@ -28,6 +28,7 @@ class Game:
         self.hands_lost = False
         self.steer = 0.0
         self.new_best = False
+        self.passes = []         # cars that just went past this frame: how loud their whoosh is
         self._populate()
 
     def _populate(self):
@@ -41,6 +42,7 @@ class Game:
         steer is -1 (left) .. 1 (right). throttle is -1 (brake) .. 1 (drive).
         hands_lost makes the car slow down on its own.
         """
+        self.passes = []
         if self.state != PLAYING:
             return
         self.hands_lost = hands_lost
@@ -92,6 +94,9 @@ class Game:
 
         for vehicle in self.traffic:
             vehicle.y = self.screen_y(vehicle)
+            if not vehicle.whooshed and abs(vehicle.dist - self.dist) < s.CAR_HEIGHT * 0.6:
+                vehicle.whooshed = True
+                self._note_pass(vehicle)
             if not vehicle.passed and vehicle.y > s.PLAYER_Y + s.CAR_HEIGHT:
                 vehicle.passed = True
                 self.score += s.OVERTAKE_BONUS
@@ -106,6 +111,14 @@ class Game:
             ahead = sum(1 for v in self.traffic if 0 < v.dist - self.dist < s.SPAWN_RANGE)
             if ahead < s.TRAFFIC_TARGET:
                 self._spawn(self.dist + s.SPAWN_DISTANCE)
+
+    def _note_pass(self, vehicle):
+        """Remember a car going by in a nearby lane, so the game can play a whoosh."""
+        gap = abs(vehicle.x - self.player.x) / s.LANE_WIDTH
+        if gap > 2.3:
+            return
+        speed = abs(self.speed - vehicle.speed) / (0.5 * s.MAX_SPEED)
+        self.passes.append(min(1.0, 0.25 + speed) * (1.0 if gap < 1.4 else 0.6))
 
     def _keep_lane_gaps(self):
         """Traffic does not drive through itself: a fast car slows behind a slow one."""

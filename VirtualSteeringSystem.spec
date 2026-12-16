@@ -4,7 +4,7 @@
 from PyInstaller.utils.hooks import collect_all
 
 datas, binaries, hiddenimports = collect_all("mediapipe")
-datas += [("models/hand_landmarker.task", "models")]
+datas += [("models/hand_landmarker.task", "models"), ("assets", "assets")]
 
 # Gamepad mode (Windows only): the virtual controller library and its DLL.
 try:

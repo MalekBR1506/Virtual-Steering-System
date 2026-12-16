@@ -1,0 +1,60 @@
+"""A tiny drivetrain: five gears, so the revs rise, drop a little at each shift and rise again.
+
+Pure logic, no audio. `rpm` runs from 0 (nothing) to 1 (redline); IDLE_RPM is the idle.
+"""
+import math
+
+IDLE_RPM = 0.12
+GEAR_TOPS = (0.30, 0.48, 0.65, 0.82, 1.0)   # speed (fraction of top speed) at redline, per gear
+UPSHIFT_AT = 0.90                            # change up at this fraction of a gear's top speed
+DOWNSHIFT_AT = 0.80                          # change down below this fraction of the lower gear's
+SHIFT_TIME = 0.28                            # seconds the power is cut while changing gear
+SHIFT_DIP = 0.05                             # the revs sag a little extra while the clutch is out
+
+
+def clamp(value, low=0.0, high=1.0):
+    return max(low, min(high, value))
+
+
+class Drivetrain:
+    def __init__(self):
+        self.gear = 1
+        self.rpm = IDLE_RPM
+        self.power = 0.8          # 0..1, dips while the gear changes
+        self.shift_left = 0.0
+        self.shifts = 0           # how many gear changes so far
+
+    @property
+    def shifting(self):
+        return self.shift_left > 0
+
+    def gear_rpm(self, speed, gear):
+        """The revs the wheels force on the engine at this speed in this gear."""
+        return IDLE_RPM + (1 - IDLE_RPM) * min(1.1, speed / GEAR_TOPS[gear - 1])
+
+    def update(self, dt, speed_ratio, throttle):
+        """Advance by dt seconds. `speed_ratio` is 0..1 of top speed, throttle -1..1."""
+        speed = clamp(speed_ratio)
+        throttle = clamp(throttle)
+        if self.shift_left > 0:
+            self.shift_left = max(0.0, self.shift_left - dt)
+        else:
+            if self.gear < len(GEAR_TOPS) and speed / GEAR_TOPS[self.gear - 1] > UPSHIFT_AT:
+                self.gear += 1
+                self.shift_left = SHIFT_TIME
+                self.shifts += 1
+            elif self.gear > 1 and speed < GEAR_TOPS[self.gear - 2] * DOWNSHIFT_AT:
+                self.gear -= 1
+                self.shift_left = SHIFT_TIME * 0.6
+                self.shifts += 1
+        target = self.gear_rpm(speed, self.gear)
+        # pulling away: the clutch slips, so the revs jump up before the car is moving
+        launch = IDLE_RPM + 0.40 * throttle * (1 - min(1.0, speed / 0.08))
+        target = max(target, launch)
+        if self.shifting:
+            target -= SHIFT_DIP
+        rate = 7.0 if target > self.rpm else 3.5      # revs build quickly and fall back slower
+        self.rpm += (target - self.rpm) * (1 - math.exp(-rate * dt))
+        power = 0.55 if self.shifting else 0.75 + 0.25 * throttle
+        self.power += (power - self.power) * (1 - math.exp(-12 * dt))
+        return self.rpm

@@ -1,12 +1,10 @@
-"""Sound synthesis with numpy. Every sound in the game is generated here, so the
-game needs no audio files. Functions return int16 mono samples at RATE Hz."""
+"""Sound synthesis with numpy: tyres, wind, whoosh, crash, beeps and the menu music.
+The engine is different: it uses recorded loops (see game.engine_audio).
+Functions return int16 mono samples at RATE Hz."""
 import numpy as np
 
 RATE = 22050
 TWO_PI = 2 * np.pi
-
-IDLE_HZ = 42.0
-TOP_HZ = 192.0
 
 
 def to_int16(wave, peak=1.0):
@@ -21,61 +19,47 @@ def midi_hz(note):
     return 440.0 * 2 ** ((note - 69) / 12)
 
 
-# --- engine ------------------------------------------------------------------
-
-def engine_frequency(speed_ratio, throttle=0.0):
-    """Firing frequency of the engine for a speed between 0 (standing) and 1 (top speed)."""
-    ratio = max(0.0, min(1.0, speed_ratio))
-    boost = 1.0 + 0.06 * max(0.0, min(1.0, throttle))   # revs rise a little under power
-    return (IDLE_HZ + (TOP_HZ - IDLE_HZ) * ratio ** 0.75) * boost
-
-
-def engine_volume(speed_ratio, throttle=0.0):
-    ratio = max(0.0, min(1.0, speed_ratio))
-    return 0.22 + 0.18 * ratio + 0.12 * max(0.0, min(1.0, throttle))
-
-
-class EngineSynth:
-    """Makes an engine tone in small chunks whose pitch can change from chunk to chunk.
-
-    The phase carries over between chunks and the pitch glides from the old to the
-    new value, so there are no clicks while the speed changes.
-    """
-
-    HARMONICS = (1.0, 0.65, 0.5, 0.32, 0.22, 0.14)
-
-    def __init__(self, seed=1):
-        self.phase = 0.0
-        self.freq = IDLE_HZ
-        self.volume = 0.2
-        self.rng = np.random.default_rng(seed)
-
-    def render(self, n, freq, volume):
-        freqs = np.linspace(self.freq, freq, n, endpoint=False)
-        volumes = np.linspace(self.volume, volume, n, endpoint=False)
-        phases = self.phase + np.cumsum(TWO_PI * freqs / RATE)
-        self.phase = float(phases[-1] % (TWO_PI * 2))   # keeps the half-rate wobble continuous
-        self.freq, self.volume = freq, volume
-        wave = sum(a * np.sin((k + 1) * phases) for k, a in enumerate(self.HARMONICS))
-        wave = wave / sum(self.HARMONICS)
-        wave *= 0.82 + 0.18 * np.sin(phases * 0.5)          # uneven firing
-        wave += 0.04 * self.rng.uniform(-1, 1, n)
-        return (np.clip(wave * volumes, -1, 1) * 32767).astype(np.int16)
-
-
 # --- effects -----------------------------------------------------------------
 
-def screech(seconds=0.6, seed=3):
-    """Tyre screech: filtered noise with a wobble. Loops without a click."""
+def shaped_noise(seconds, shape, seed):
+    """Noise whose spectrum follows shape(frequencies). Circular, so it loops without a click."""
     rng = np.random.default_rng(seed)
     n = int(RATE * seconds)
     freqs = np.fft.rfftfreq(n, 1 / RATE)
-    band = np.exp(-(((freqs - 1700) / 650) ** 2)) + 0.35 * np.exp(-(((freqs - 3100) / 500) ** 2))
-    spectrum = band * np.exp(1j * rng.uniform(0, TWO_PI, len(freqs)))
-    wave = np.fft.irfft(spectrum, n)                        # circular, so it loops cleanly
+    spectrum = shape(freqs) * np.exp(1j * rng.uniform(0, TWO_PI, len(freqs)))
+    spectrum[0] = 0
+    return np.fft.irfft(spectrum, n)
+
+
+def tyre_noise(seconds=1.2, seed=3):
+    """Soft tyre rolling/squeal: dull filtered noise with a slow wobble. Loops cleanly."""
+    wave = shaped_noise(seconds, lambda f: np.exp(-(((f - 750) / 420) ** 2)), seed)
+    t = np.arange(len(wave)) / RATE
+    wobble = 0.8 + 0.2 * np.sin(TWO_PI * round(3 * seconds) / seconds * t)
+    return to_int16(wave * wobble, 0.5)
+
+
+def wind(seconds=4.0, seed=11):
+    """Light wind and road rumble: low, airy noise. Loops cleanly."""
+    def shape(f):
+        return 1 / (1 + (np.maximum(f, 1) / 350) ** 1.6) * np.minimum(1, f / 40)
+    return to_int16(shaped_noise(seconds, shape, seed), 0.5)
+
+
+def whoosh(seconds=0.7, seed=7):
+    """A car going past: noise that sweeps up and down in pitch and swells and fades."""
+    rng = np.random.default_rng(seed)
+    n = int(RATE * seconds)
     t = np.arange(n) / RATE
-    wobble = 0.72 + 0.28 * np.sin(TWO_PI * round(9 * seconds) / seconds * t)
-    return to_int16(wave * wobble, 0.55)
+    noise = rng.uniform(-1, 1, n)
+    centre = 500 + 1500 * np.sin(np.pi * t / seconds) ** 2        # rises, then falls again
+    # a moving band of the noise: smooth it with a window whose width follows the sweep
+    low = np.convolve(noise, np.ones(24) / 24, mode="same")
+    mid = np.convolve(noise, np.ones(8) / 8, mode="same")
+    mix = np.clip((centre - 500) / 1500, 0, 1)
+    wave = low * (1 - mix) + mid * mix
+    envelope = np.sin(np.pi * t / seconds) ** 2
+    return to_int16(wave * envelope, 0.5)
 
 
 def crash(seconds=0.9, seed=5):

@@ -273,8 +273,8 @@ def test_menu_opens_settings_and_check_starts_the_camera(monkeypatch):
         app.handle_event(key(pygame.K_DOWN))             # Settings
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.SETTINGS
-    app.handle_event(key(pygame.K_UP))
-    app.handle_event(key(pygame.K_UP))                   # Check the picture
+    app.handle_event(key(pygame.K_DOWN))
+    app.handle_event(key(pygame.K_DOWN))                 # Check the picture
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.CALIBRATE and app.after_calibration == "menu"
     pygame.quit()

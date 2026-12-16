@@ -16,6 +16,7 @@ START = "start"
 KEYBOARD = "keyboard"
 HOWTO = "howto"
 RECALIBRATE = "recalibrate"
+GAMEPAD = "gamepad"
 QUIT = "quit"
 BACK = "back"
 SKIP = "skip"
@@ -61,19 +62,20 @@ class MenuScreen:
         self.backdrop = backdrop
         self.menu = Menu(
             [("Start", START), ("How to play", HOWTO), ("Recalibrate", RECALIBRATE),
-             ("Keyboard mode", KEYBOARD), ("Quit", QUIT)],
+             ("Control a PC game", GAMEPAD), ("Keyboard mode", KEYBOARD), ("Quit", QUIT)],
             center_x=s.WIDTH // 2, top=316, height=46, gap=10,
         )
         self.message = ""      # short note shown under the menu, e.g. "Calibration saved"
         self.message_time = 0.0
+        self.message_color = theme.GOOD
 
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             return QUIT
         return self.menu.handle_event(event)
 
-    def show_message(self, text, seconds=4.0):
-        self.message, self.message_time = text, seconds
+    def show_message(self, text, seconds=4.0, color=theme.GOOD):
+        self.message, self.message_time, self.message_color = text, seconds, color
 
     def update(self, dt):
         self.backdrop.update(dt)
@@ -92,7 +94,7 @@ class MenuScreen:
                         (s.WIDTH // 2, 268), "center")
         self.menu.draw(surface, f.medium)
         if self.message_time > 0:
-            theme.draw_text(surface, f.body, self.message, theme.GOOD,
+            theme.draw_text(surface, f.body, self.message, self.message_color,
                             (s.WIDTH // 2, s.HEIGHT - 66), "center")
         theme.draw_text(surface, f.small, "Up / Down: move     Enter: select     Esc: quit",
                         theme.TEXT_DIM, (s.WIDTH // 2, s.HEIGHT - 34), "center")
@@ -145,6 +147,64 @@ class CalibrationScreen:
         if can_skip:
             hint += " and use the saved calibration"
         theme.draw_text(surface, f.small, hint, theme.TEXT_DIM, (c, s.HEIGHT - 34), "center")
+
+
+class GamepadScreen:
+    """Shown while the hands control a virtual gamepad."""
+
+    LINES = [
+        ("Tilt your hands", "left stick (steering)"),
+        ("Two fists", "right trigger (drive)"),
+        ("Open a hand", "left trigger (brake)"),
+    ]
+
+    def __init__(self, fonts, backdrop):
+        self.fonts = fonts
+        self.backdrop = backdrop
+
+    def handle_event(self, event):
+        if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+            return BACK
+        return None
+
+    def update(self, dt):
+        self.backdrop.update(dt)
+
+    def draw(self, surface, state):
+        """`state` is (stick, left trigger, right trigger) as sent to the virtual gamepad."""
+        f = self.fonts
+        self.backdrop.draw(surface, darkness=200)
+        c = s.WIDTH // 2
+        theme.draw_text(surface, f.large, "Gamepad mode is on", theme.GOOD, (c, 60), "center")
+        theme.draw_text(surface, f.body, "Your hands now control a virtual Xbox 360 controller.",
+                        theme.TEXT, (c, 116), "center")
+        theme.draw_text(surface, f.body, "Click on your game and choose the controller as input.",
+                        theme.TEXT_DIM, (c, 144), "center")
+        panel = pygame.Rect(0, 0, 640, 270)
+        panel.midtop = (c, 190)
+        theme.draw_panel(surface, panel, radius=16)
+        stick, left, right = state
+        values = [stick, right, left]
+        for i, ((gesture, target), value) in enumerate(zip(self.LINES, values)):
+            y = panel.y + 36 + i * 74
+            theme.draw_text(surface, f.medium, gesture, theme.ACCENT, (panel.x + 30, y))
+            theme.draw_text(surface, f.small, target, theme.TEXT_DIM, (panel.x + 30, y + 34))
+            bar = pygame.Rect(panel.x + 330, y + 8, 270, 22)
+            pygame.draw.rect(surface, (50, 54, 70), bar, border_radius=11)
+            if i == 0:
+                mid = bar.centerx
+                span = int(abs(value) * bar.width / 2)
+                fill = pygame.Rect(mid if value >= 0 else mid - span, bar.y, span, bar.height)
+                pygame.draw.rect(surface, theme.ACCENT, fill, border_radius=11)
+                pygame.draw.line(surface, theme.TEXT, (mid, bar.y - 4), (mid, bar.bottom + 4), 2)
+            elif value > 0:
+                fill = pygame.Rect(bar.x, bar.y, int(value * bar.width), bar.height)
+                pygame.draw.rect(surface, theme.GOOD if i == 1 else theme.BAD, fill,
+                                 border_radius=11)
+        theme.draw_text(surface, f.small, "A small preview window stays on top of your game.",
+                        theme.TEXT_DIM, (c, 500), "center")
+        theme.draw_text(surface, f.small, "Esc: stop and go back to the menu", theme.TEXT_DIM,
+                        (c, s.HEIGHT - 34), "center")
 
 
 def draw_ring(surface, center, radius, progress, color, width=10):

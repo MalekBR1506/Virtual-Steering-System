@@ -27,4 +27,3 @@ class Webcam:
 
     def __exit__(self, *exc):
         self.release()
-

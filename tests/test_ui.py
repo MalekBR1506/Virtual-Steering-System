@@ -1,6 +1,7 @@
 import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame  # noqa: E402
 
@@ -92,7 +93,7 @@ def test_app_flow_between_screens():
     assert app.state == app_module.MENU
     app.handle_event(key(pygame.K_DOWN))          # Keyboard mode (menu remembers its place)
     app.handle_event(key(pygame.K_RETURN))
-    assert app.state == app_module.PLAY
+    assert app.state == app_module.COUNTDOWN
     assert app.controller is None
     app.update(0.016)
     app.draw()
@@ -112,5 +113,5 @@ def test_menu_quit_stops_the_app():
 
 def test_keyboard_flag_skips_the_menu():
     app = app_module.App(keyboard=True)
-    assert app.state == app_module.PLAY
+    assert app.state == app_module.COUNTDOWN
     pygame.quit()

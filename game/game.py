@@ -102,7 +102,8 @@ class Game:
         self.player.draw(surface, tilt=self.steer * 18)
         self._draw_hud(surface, font)
         if self.hands_lost and self.state == PLAYING:
-            self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 300)
+            self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 280)
+            self._center_text(surface, font, "Place both hands in view", (255, 200, 200), 330)
         if self.state == GAME_OVER:
             self._draw_game_over(surface, font, big_font)
 

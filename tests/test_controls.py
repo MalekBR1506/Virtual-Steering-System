@@ -22,67 +22,75 @@ def mapper():
     return ControlMapper(lost_after=3)
 
 
+def settle(m, h, n=5):
+    for _ in range(n):
+        c = m.update(h)
+    return c
+
+
 def test_starts_in_lost_state():
-    assert mapper().update(Hands()).hands_lost
+    c = mapper().update(Hands())
+    assert c.hands_lost
+    assert c.gesture == "NO HANDS"
 
 
-def test_open_hands_accelerate():
-    m = mapper()
-    for _ in range(5):
-        c = m.update(hands())
+def test_both_fists_drive():
+    c = settle(mapper(), hands(extended=False))
     assert not c.hands_lost
     assert c.throttle == 1.0
+    assert c.gesture == "DRIVE"
     assert c.steer == 0
 
 
-def test_fists_brake():
-    m = mapper()
-    for _ in range(5):
-        c = m.update(hands(extended=False))
+def test_open_hands_brake():
+    c = settle(mapper(), hands(extended=True))
     assert c.throttle == -1.0
+    assert c.gesture == "BRAKE"
 
 
-def test_tilt_steers_right():
+def test_one_open_hand_brakes_while_driving():
     m = mapper()
-    for _ in range(5):
-        c = m.update(hands(ly=0.3, ry=0.7))
+    settle(m, hands(extended=False))
+    mixed = Hands(left=make_hand(0.2, 0.5, False), right=make_hand(0.8, 0.5, True))
+    c = settle(m, mixed)
+    assert c.throttle == -1.0
+    assert not c.hands_lost
+
+
+def test_single_open_hand_brakes_without_steering():
+    c = settle(mapper(), Hands(right=make_hand(0.8, 0.5, True)))
+    assert c.throttle == -1.0
+    assert c.steer == 0
+    assert not c.hands_lost
+
+
+def test_tilt_steers_right_while_driving():
+    c = settle(mapper(), hands(ly=0.3, ry=0.7, extended=False))
     assert c.steer > 0
     assert c.angle > 0
+    assert c.throttle == 1.0
+
+
+def test_tilt_steers_left():
+    c = settle(mapper(), hands(ly=0.7, ry=0.3, extended=False))
+    assert c.steer < 0
 
 
 def test_short_dropout_is_not_lost():
     m = mapper()
-    for _ in range(5):
-        m.update(hands())
+    settle(m, hands(extended=False))
     assert not m.update(Hands()).hands_lost
 
 
 def test_long_dropout_is_lost_and_resets():
     m = mapper()
-    for _ in range(5):
-        m.update(hands(ly=0.3, ry=0.7))
-    for _ in range(3):
-        c = m.update(Hands())
+    settle(m, hands(ly=0.3, ry=0.7, extended=False))
+    c = settle(m, Hands(), 3)
     assert c.hands_lost
     assert c.steer == 0 and c.throttle == 0
+    assert c.gesture == "NO HANDS"
 
 
-def test_single_hand_counts_as_lost():
-    m = mapper()
-    for _ in range(5):
-        c = m.update(Hands(left=make_hand(0.2, 0.5)))
+def test_single_fist_counts_as_lost():
+    c = settle(mapper(), Hands(left=make_hand(0.2, 0.5, False)))
     assert c.hands_lost
-
-
-def test_gesture_label_follows_hands():
-    m = mapper()
-    for _ in range(5):
-        c = m.update(hands())
-    assert c.gesture == "OPEN"
-    for _ in range(5):
-        c = m.update(hands(extended=False))
-    assert c.gesture == "FIST"
-
-
-def test_gesture_is_none_when_lost():
-    assert mapper().update(Hands()).gesture == "NONE"

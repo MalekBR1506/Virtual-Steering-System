@@ -8,8 +8,8 @@ from game.hud import draw_controls_hud
 from game.game import GAME_OVER, PLAYING, Game
 from game.preview import draw_preview
 
-HELP_KEYBOARD = "K: webcam mode   Arrows: drive   P: pause   Esc: quit"
-HELP_WEBCAM = "K: keyboard mode   P: pause   Esc: quit"
+HELP_KEYBOARD = "K: webcam   Up: drive   Down: brake   Left/Right: steer   P: pause"
+HELP_WEBCAM = "Both fists: drive   Open a hand: brake   K: keyboard   P: pause"
 
 
 def keyboard_controls(keys):
@@ -80,7 +80,7 @@ def main():
             controller = None
 
         preview = None
-        angle, gesture = game.steer * 45, "KEYS"
+        angle, gesture = game.steer * 40, "KEYS"
         if controller:
             controls, preview = controller.get()
             angle, gesture = controls.angle, controls.gesture

@@ -16,17 +16,18 @@ import cv2
 
 from steering.angle import palm_center
 from steering.controls import ControlMapper, Controls
+from tracking import framing
 from tracking.hand_tracker import HandTracker, draw_hands
 from tracking.overlay import draw_wheel
 from tracking.pipeline import Average, Frame, LatestFrame, RateMeter, Stats
 from tracking.webcam import Webcam
 
-PREVIEW_SIZE = (240, 180)
-LARGE_PREVIEW_SIZE = (400, 300)  # shown on the calibration screen
+PREVIEW_WIDTH = 320        # a third of the window; the height follows the camera's aspect ratio
+LARGE_PREVIEW_WIDTH = 400  # shown on the calibration screen
 
 
-def default_camera(index):
-    return Webcam(index)
+def default_camera(index, resolution=None):
+    return Webcam(index, resolution)
 
 
 def default_tracker():
@@ -36,9 +37,13 @@ def default_tracker():
 class HandController:
     """Keeps the latest Controls and an annotated preview frame up to date."""
 
-    def __init__(self, camera_index=0, camera_factory=default_camera,
+    def __init__(self, camera_index=0, resolution=None, camera_factory=default_camera,
                  tracker_factory=default_tracker):
         self.camera_index = camera_index
+        self.resolution = resolution   # (width, height) or None for the widest mode
+        self.camera_size = None        # what the camera really delivers, once it is open
+        self.preview_width = PREVIEW_WIDTH
+        self.framing = framing.Framing(framing.NO_HANDS)
         self.camera_factory = camera_factory
         self.tracker_factory = tracker_factory
         self.mapper = ControlMapper()
@@ -84,6 +89,11 @@ class HandController:
                 self._latency.add((time.perf_counter() - self._captured_at) * 1000)
             return self._controls, self._preview
 
+    def get_framing(self):
+        """How well both hands are framed in the latest picture."""
+        with self._lock:
+            return self.framing
+
     def get_hands(self):
         """The Hands of the latest frame, or None before the first frame."""
         with self._lock:
@@ -102,17 +112,19 @@ class HandController:
                 inference_ms=self._inference.value or 0.0,
                 confidence=self._confidence,
                 dropped=self.slot.dropped,
+                camera_size=self.camera_size,
             )
 
     # --- threads -------------------------------------------------------------
 
     def _capture_loop(self):
         try:
-            webcam = self.camera_factory(self.camera_index)
+            webcam = self.camera_factory(self.camera_index, self.resolution)
         except RuntimeError as error:
             self.error = str(error)
             self.slot.close()
             return
+        self.camera_size = getattr(webcam, "size", None)
         seq = 0
         try:
             while self._running:
@@ -142,7 +154,9 @@ class HandController:
                 began = time.perf_counter()
                 hands = tracker.detect(frame.image, (frame.captured_at - start) * 1000)
                 controls = self.mapper.update(hands)
-                preview = self._make_preview(frame.image, hands, controls)
+                h, w = frame.image.shape[:2]
+                current = framing.assess(hands, w / h)
+                preview = self._make_preview(frame.image, hands, controls, current)
                 done = time.perf_counter()
                 self._tracking_rate.tick(done)
                 with self._lock:
@@ -150,23 +164,29 @@ class HandController:
                     self._controls = controls
                     self._preview = preview
                     self._hands = hands
+                    self.framing = current
                     self._confidence = getattr(hands, "confidence", None)
                     self._captured_at = frame.captured_at
                     self._seq += 1
         finally:
             tracker.close()
 
-    def _make_preview(self, frame, hands, controls):
-        draw_hands(frame, hands)
+    def _make_preview(self, frame, hands, controls, current):
+        """The whole camera picture (never cropped), shrunk to the preview width."""
         h, w = frame.shape[:2]
+        width = LARGE_PREVIEW_WIDTH if self.large_preview else self.preview_width
+        small = cv2.resize(frame, (width, max(1, round(width * h / w))),
+                           interpolation=cv2.INTER_AREA)
+        sh, sw = small.shape[:2]
+        draw_zones(small, current)
+        draw_hands(small, hands)
         if hands.both:
             a = palm_center(hands.left)
             b = palm_center(hands.right)
-            pa, pb = (a[0] * w, a[1] * h), (b[0] * w, b[1] * h)
+            pa, pb = (a[0] * sw, a[1] * sh), (b[0] * sw, b[1] * sh)
             center = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)
             radius = math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / 2
-            draw_wheel(frame, center, radius, controls.angle)
-        small = cv2.resize(frame, LARGE_PREVIEW_SIZE if self.large_preview else PREVIEW_SIZE)
+            draw_wheel(small, center, radius, controls.angle)
         if controls.hands_lost:
             text, color = "Hands lost", (60, 60, 255)
         else:
@@ -174,3 +194,13 @@ class HandController:
         cv2.putText(small, text, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4)
         cv2.putText(small, text, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
         return cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
+
+
+def draw_zones(image, current):
+    """Outline where each hand should be: green when that hand is well placed."""
+    h, w = image.shape[:2]
+    for zone, ok in ((framing.LEFT_ZONE, current.left_ok), (framing.RIGHT_ZONE, current.right_ok)):
+        left, top, right, bottom = zone
+        color = (80, 220, 90) if ok else (200, 200, 200)
+        cv2.rectangle(image, (int(left * w), int(top * h)), (int(right * w), int(bottom * h)),
+                      color, 1, cv2.LINE_AA)

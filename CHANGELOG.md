@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Wide camera view: the webcam opens at its widest native mode (1920x1080, 1280x720, then 640x480) with a graceful fallback. The full, uncropped picture goes to MediaPipe.
+- Framing guide on the camera preview: two hand zones, "Move back" when a hand touches the edge or is too close, "Good position" when both hands are fully visible. Also shown on the calibration screen.
+- Settings screen in the menu: camera index and resolution (saved), plus "Check the picture".
+- Press C to switch the webcam preview between medium (a third of the window), large and small (saved).
+
+### Changed
+- The webcam preview keeps the camera's true aspect ratio instead of being squeezed to 4:3, in the game, on the calibration screen and in the gamepad preview window.
+- The debug overlay (F3) shows the real camera resolution.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

@@ -61,3 +61,18 @@ def load_muted(path=None):
 
 def save_muted(muted, path=None):
     update_data(path, muted=bool(muted))
+
+
+def load_camera(path=None):
+    """Return (camera index, resolution text); resolution is "auto" or e.g. "1280x720"."""
+    data = load_data(path)
+    try:
+        index = max(0, int(data.get("camera_index", 0)))
+    except (ValueError, TypeError):
+        index = 0
+    resolution = data.get("resolution", "auto")
+    return index, resolution if isinstance(resolution, str) else "auto"
+
+
+def save_camera(index, resolution, path=None):
+    update_data(path, camera_index=int(index), resolution=str(resolution))

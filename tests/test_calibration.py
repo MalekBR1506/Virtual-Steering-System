@@ -10,6 +10,7 @@ from steering.controls import Controls
 from steering.calibration import (HOLD_STILL, SHOW_HANDS, STEADY, TOO_CLOSE, Calibration,
                                   Calibrator)
 from tracking.hand_tracker import Hands
+from tracking.framing import NO_HANDS, Framing
 from tracking.pipeline import Stats
 
 
@@ -119,6 +120,9 @@ class FakeController:
         self.error = None
         self.large_preview = False
         self.calibration = None
+
+    def get_framing(self):
+        return Framing(NO_HANDS)
 
     def get_hands(self):
         return self.hands

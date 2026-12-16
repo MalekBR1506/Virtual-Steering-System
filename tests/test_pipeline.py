@@ -91,7 +91,8 @@ class SlowTracker:
 
 
 def make_controller(camera, tracker):
-    return HandController(camera_factory=lambda index: camera, tracker_factory=lambda: tracker)
+    return HandController(camera_factory=lambda index, resolution=None: camera,
+                          tracker_factory=lambda: tracker)
 
 
 def test_slow_tracking_does_not_slow_the_camera_and_frames_are_dropped():
@@ -128,7 +129,7 @@ def test_latency_stays_small_because_old_frames_are_dropped():
 
 
 def test_camera_error_is_reported():
-    def broken(index):
+    def broken(index, resolution=None):
         raise RuntimeError("Could not open webcam 0")
 
     controller = HandController(camera_factory=broken, tracker_factory=lambda: SlowTracker(0))
@@ -142,7 +143,8 @@ def test_tracker_start_failure_is_reported():
     def broken():
         raise OSError("model missing")
 
-    controller = HandController(camera_factory=lambda i: FakeCamera(), tracker_factory=broken)
+    controller = HandController(camera_factory=lambda i, r=None: FakeCamera(),
+                                tracker_factory=broken)
     controller.start()
     time.sleep(0.3)
     controller.stop()

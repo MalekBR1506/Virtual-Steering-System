@@ -8,6 +8,7 @@ from game import settings as s
 from game import theme
 from game.entities import Car, Vehicle
 from game.hud import draw_wheel
+from game.preview import draw_status
 from game.road3d import Road3D
 from game.ui import Button, Menu
 
@@ -17,6 +18,7 @@ KEYBOARD = "keyboard"
 HOWTO = "howto"
 RECALIBRATE = "recalibrate"
 GAMEPAD = "gamepad"
+SETTINGS = "settings"
 QUIT = "quit"
 BACK = "back"
 SKIP = "skip"
@@ -62,8 +64,9 @@ class MenuScreen:
         self.backdrop = backdrop
         self.menu = Menu(
             [("Start", START), ("How to play", HOWTO), ("Recalibrate", RECALIBRATE),
-             ("Control a PC game", GAMEPAD), ("Keyboard mode", KEYBOARD), ("Quit", QUIT)],
-            center_x=s.WIDTH // 2, top=316, height=46, gap=10,
+             ("Control a PC game", GAMEPAD), ("Settings", SETTINGS),
+             ("Keyboard mode", KEYBOARD), ("Quit", QUIT)],
+            center_x=s.WIDTH // 2, top=302, height=42, gap=8,
         )
         self.message = ""      # short note shown under the menu, e.g. "Calibration saved"
         self.message_time = 0.0
@@ -120,7 +123,7 @@ class CalibrationScreen:
     def update(self, dt):
         self.backdrop.update(dt)
 
-    def draw(self, surface, calibrator, preview, can_skip):
+    def draw(self, surface, calibrator, preview, can_skip, framing=None):
         f = self.fonts
         self.backdrop.draw(surface, darkness=205)
         c = s.WIDTH // 2
@@ -132,14 +135,19 @@ class CalibrationScreen:
         theme.draw_panel(surface, frame.inflate(16, 16), radius=14)
         if preview is not None:
             image = pygame.surfarray.make_surface(preview.swapaxes(0, 1))
-            if image.get_size() != self.PREVIEW:
-                image = pygame.transform.smoothscale(image, self.PREVIEW)
-            surface.blit(image, frame)
+            # keep the camera's proportions: never stretch or crop the picture
+            scale = min(self.PREVIEW[0] / image.get_width(), self.PREVIEW[1] / image.get_height())
+            size = (round(image.get_width() * scale), round(image.get_height() * scale))
+            if image.get_size() != size:
+                image = pygame.transform.smoothscale(image, size)
+            surface.blit(image, image.get_rect(center=frame.center))
         else:
             theme.draw_text(surface, f.medium, "Starting camera...", theme.TEXT_DIM,
                             frame.center, "center")
+        if framing is not None and preview is not None:
+            draw_status(surface, f.small, framing, (c, 458), "midtop")
         color = theme.GOOD if calibrator.done or calibrator.elapsed > 0 else theme.WARN
-        theme.draw_text(surface, f.medium, calibrator.message, color, (c, 478), "center")
+        theme.draw_text(surface, f.medium, calibrator.message, color, (c, 506), "center")
         draw_ring(surface, (c, 590), 50, calibrator.progress, color)
         theme.draw_text(surface, f.body, f"{int(calibrator.progress * 100)}%", theme.TEXT,
                         (c, 590), "center")

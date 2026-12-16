@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt pyinstaller
+      - name: Run tests
+        run: pytest
+      - name: Download the MediaPipe model
+        run: python -c "from tracking.model import ensure_model; ensure_model()"
+      - name: Build executable
+        run: pyinstaller VirtualSteeringSystem.spec --noconfirm
+      - name: Zip build
+        shell: pwsh
+        run: Compress-Archive -Path dist/VirtualSteeringSystem -DestinationPath "VirtualSteeringSystem-${{ github.ref_name }}-windows.zip"
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            "VirtualSteeringSystem-${{ github.ref_name }}-windows.zip" \
+            --title "${{ github.ref_name }}" \
+            --generate-notes

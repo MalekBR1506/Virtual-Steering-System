@@ -1,5 +1,6 @@
 """Game constants."""
-WIDTH, HEIGHT = 640, 720
+WIDTH, HEIGHT = 960, 720
+HUD_HEIGHT = 120          # bottom bar
 FPS = 60
 
 ROAD_WIDTH = 400
@@ -9,8 +10,8 @@ ROAD_LEFT = (WIDTH - ROAD_WIDTH) // 2
 ROAD_RIGHT = ROAD_LEFT + ROAD_WIDTH
 
 CAR_WIDTH, CAR_HEIGHT = 44, 80
-PLAY_HEIGHT = HEIGHT  # height of the road area
-PLAYER_Y = HEIGHT - 140
+PLAY_HEIGHT = HEIGHT - HUD_HEIGHT  # height of the road area
+PLAYER_Y = PLAY_HEIGHT - 150
 
 START_SPEED = 0.0         # pixels per second
 MAX_SPEED = 900.0

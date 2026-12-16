@@ -1,4 +1,6 @@
 """Webcam capture with OpenCV."""
+import sys
+
 import cv2
 
 
@@ -6,7 +8,7 @@ class Webcam:
     """Thin wrapper around cv2.VideoCapture that returns mirrored frames."""
 
     def __init__(self, index=0, width=640, height=480):
-        self.cap = cv2.VideoCapture(index)
+        self.cap = _open(index)
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         if not self.cap.isOpened():
@@ -27,3 +29,13 @@ class Webcam:
 
     def __exit__(self, *exc):
         self.release()
+
+
+def _open(index):
+    """Open the camera. DirectShow starts much faster than the default on Windows."""
+    if sys.platform.startswith("win"):
+        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+        if cap.isOpened():
+            return cap
+        cap.release()
+    return cv2.VideoCapture(index)

@@ -18,8 +18,17 @@ class Car:
             int(self.x - s.CAR_WIDTH / 2), int(self.y), s.CAR_WIDTH, s.CAR_HEIGHT
         )
 
-    def draw(self, surface):
-        r = self.rect
+    def draw(self, surface, tilt=0.0):
+        """Draw the car; tilt is a rotation in degrees (positive turns right)."""
+        if tilt:
+            body = pygame.Surface((s.CAR_WIDTH, s.CAR_HEIGHT), pygame.SRCALPHA)
+            self._paint(body, body.get_rect())
+            body = pygame.transform.rotate(body, -tilt)
+            surface.blit(body, body.get_rect(center=self.rect.center))
+        else:
+            self._paint(surface, self.rect)
+
+    def _paint(self, surface, r):
         pygame.draw.rect(surface, self.color, r, border_radius=10)
         windshield = pygame.Rect(r.x + 7, r.y + 16, r.width - 14, 18)
         pygame.draw.rect(surface, (30, 35, 50), windshield, border_radius=4)

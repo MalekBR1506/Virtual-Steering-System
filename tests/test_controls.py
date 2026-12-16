@@ -72,3 +72,17 @@ def test_single_hand_counts_as_lost():
     for _ in range(5):
         c = m.update(Hands(left=make_hand(0.2, 0.5)))
     assert c.hands_lost
+
+
+def test_gesture_label_follows_hands():
+    m = mapper()
+    for _ in range(5):
+        c = m.update(hands())
+    assert c.gesture == "OPEN"
+    for _ in range(5):
+        c = m.update(hands(extended=False))
+    assert c.gesture == "FIST"
+
+
+def test_gesture_is_none_when_lost():
+    assert mapper().update(Hands()).gesture == "NONE"

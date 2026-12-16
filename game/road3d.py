@@ -175,10 +175,10 @@ def draw_player_car(surface, cx, by, w, color, tilt=0.0, braking=False):
 class Road3D:
     """Draws the road, sky, roadside objects and traffic for a Game."""
 
-    def __init__(self, seed=7):
+    def __init__(self, seed=7, height=s.PLAY_HEIGHT):
         self.segments = build_track(seed)
         self.length = len(self.segments) * SEG_LEN
-        self.width, self.height = s.WIDTH, s.PLAY_HEIGHT
+        self.width, self.height = s.WIDTH, height
         self.sky = self._make_sky()
         self.mountains = [self._make_mountains(110, (128, 152, 196), 1),
                           self._make_mountains(70, (88, 118, 160), 2)]

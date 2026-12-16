@@ -32,6 +32,18 @@ def steering_angle(left, right, aspect=4 / 3):
     return math.degrees(math.atan2(dy, dx))
 
 
+def hand_distance(left, right, aspect=4 / 3):
+    """Distance between the two palm centers, in units of the image height."""
+    lx, ly = palm_center(left)
+    rx, ry = palm_center(right)
+    return math.hypot((rx - lx) * aspect, ry - ly)
+
+
+def wrap_angle(angle):
+    """Wrap an angle in degrees into -180..180."""
+    return (angle + 180.0) % 360.0 - 180.0
+
+
 def apply_dead_zone(angle, dead_zone):
     """Zero out small angles; larger ones are shifted so output stays continuous."""
     if abs(angle) <= dead_zone:
@@ -80,16 +92,32 @@ class SteeringController:
         self.curve = curve
         self.return_alpha = return_alpha  # faster smoothing when hands are level
         self.smoother = Smoother(alpha)
-        self.angle = 0.0  # last raw angle, handy for display
+        self.angle = 0.0  # last angle relative to the neutral pose, handy for display
+        self.neutral = 0.0            # angle that counts as "straight" (from calibration)
+        self.reference_distance = 0.0  # hand distance during calibration (0 = unknown)
+
+    def set_calibration(self, calibration):
+        """Use the neutral angle and hand distance measured by the calibration screen."""
+        self.neutral = calibration.neutral_angle
+        self.reference_distance = calibration.hand_distance
+        self.smoother.reset()
+
+    def dead_zone_for(self, distance):
+        """Hands that are closer together than at calibration are noisier: widen the dead zone."""
+        if self.reference_distance <= 0 or distance <= 0:
+            return self.dead_zone
+        scale = max(0.75, min(1.5, self.reference_distance / distance))
+        return self.dead_zone * scale
 
     def update(self, left, right):
         """Return the steering value for this frame."""
-        self.angle = steering_angle(left, right, self.aspect)
+        self.angle = wrap_angle(steering_angle(left, right, self.aspect) - self.neutral)
+        dead_zone = self.dead_zone_for(hand_distance(left, right, self.aspect))
         angle = max(-self.max_angle, min(self.max_angle, self.angle))
         # Straighten up quickly once the hands are level again.
-        level = abs(angle) <= self.dead_zone
+        level = abs(angle) <= dead_zone
         smoothed = self.smoother.update(angle, self.return_alpha if level else None)
-        return normalize(smoothed, self.dead_zone, self.max_angle, self.curve)
+        return normalize(smoothed, dead_zone, self.max_angle, self.curve)
 
     def reset(self):
         """Call when the hands are lost so old angles don't leak in."""

@@ -1,4 +1,4 @@
-"""Best score saved on this computer."""
+"""Settings saved on this computer: best score, calibration, sound."""
 import json
 import os
 from pathlib import Path
@@ -11,21 +11,53 @@ def save_path():
     return base / "save.json"
 
 
-def load_best(path=None):
-    """Return the saved best score, or 0 if there is none or the file is unreadable."""
+def load_data(path=None):
+    """Return everything saved, or an empty dict if there is nothing or it is unreadable."""
     path = Path(path) if path else save_path()
     try:
-        value = json.loads(path.read_text(encoding="utf-8")).get("best", 0)
-        return max(0, int(value))
-    except (OSError, ValueError, TypeError, AttributeError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def update_data(path=None, **values):
+    """Merge values into the save file. Failing to save must never crash the game."""
+    path = Path(path) if path else save_path()
+    data = load_data(path)
+    data.update(values)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def load_best(path=None):
+    """Return the saved best score, or 0 if there is none or the file is unreadable."""
+    try:
+        return max(0, int(load_data(path).get("best", 0)))
+    except (ValueError, TypeError):
         return 0
 
 
 def save_best(best, path=None):
-    """Write the best score. Failing to save must never crash the game."""
-    path = Path(path) if path else save_path()
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"best": int(best)}), encoding="utf-8")
-    except OSError:
-        pass
+    update_data(path, best=int(best))
+
+
+def load_calibration(path=None):
+    """Return the saved Calibration, or None."""
+    from steering.calibration import Calibration
+    return Calibration.from_dict(load_data(path).get("calibration"))
+
+
+def save_calibration(calibration, path=None):
+    update_data(path, calibration=calibration.to_dict())
+
+
+def load_muted(path=None):
+    return bool(load_data(path).get("muted", False))
+
+
+def save_muted(muted, path=None):
+    update_data(path, muted=bool(muted))

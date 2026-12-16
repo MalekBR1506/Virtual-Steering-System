@@ -10,7 +10,7 @@ from game.hud import Hud
 from game.preview import draw_preview
 from game.sound import Sounds
 from game.theme import Fonts
-from game.ui import Button, Menu
+from game.ui import Button, Menu, SoundButton
 from steering.calibration import Calibrator
 
 MENU = "menu"
@@ -65,7 +65,12 @@ class App:
         self.game = Game()
         self.game.best = storage.load_best()
         self.countdown = Countdown()
-        self.sounds = Sounds()
+        self.sounds = Sounds(muted=storage.load_muted())
+        self.sound_buttons = {
+            "menu": SoundButton((s.WIDTH - 56, 14, 42, 42)),
+            "game": SoundButton((s.WIDTH - 50, 254, 40, 40)),
+        }
+        self.toast, self.toast_time = "", 0.0
         self.debug = DebugOverlay(self.fonts)
         self.controller = None
         self.notice = ""
@@ -255,11 +260,25 @@ class App:
             pygame.display.flip()
         self.stop_gamepad()
         self.stop_controller()
+        self.sounds.stop_all()
         pygame.quit()
+
+    def toggle_sound(self):
+        muted = self.sounds.toggle_mute()
+        storage.save_muted(muted)
+        self.toast, self.toast_time = ("Sound off" if muted else "Sound on"), 1.5
+
+    def sound_button(self):
+        return self.sound_buttons["game" if self.state in (COUNTDOWN, PLAY, PAUSED, OVER)
+                                  else "menu"]
 
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
             self.debug.toggle()
+        elif event.type == pygame.KEYDOWN and event.key == pygame.K_m:
+            self.toggle_sound()
+        elif self.state != GAMEPAD and self.sound_button().hit(event):
+            self.toggle_sound()
         elif self.state == MENU:
             self.handle_menu_event(event)
         elif self.state == HOWTO:
@@ -319,6 +338,8 @@ class App:
 
     def update(self, dt):
         self.fade = max(0.0, self.fade - dt / 0.25)
+        self.toast_time = max(0.0, self.toast_time - dt)
+        self.update_audio()
         if self.state == MENU:
             self.menu.update(dt)
         elif self.state == HOWTO:
@@ -329,6 +350,19 @@ class App:
             self.update_gamepad(dt)
         else:
             self.update_game(dt)
+
+    def update_audio(self):
+        """Music in the menus, engine and tyre noise while driving."""
+        sounds, game = self.sounds, self.game
+        sounds.set_music(self.state in (MENU, HOWTO, CALIBRATE))
+        if self.state in (COUNTDOWN, PLAY):
+            ratio = game.speed / s.MAX_SPEED if self.state == PLAY else 0.0
+            sounds.update_engine(ratio, game.throttle if self.state == PLAY else 0.0)
+            braking = self.state == PLAY and game.throttle < 0 and not game.hands_lost
+            sounds.update_screech(braking, ratio)
+        else:
+            sounds.stop_engine()
+            sounds.update_screech(False, 0.0)
 
     def read_controls(self):
         """Return (steer, throttle, hands_lost, ready) from the webcam or the keyboard."""
@@ -390,6 +424,10 @@ class App:
                                          can_skip=self.calibration is not None)
         else:
             self.draw_game()
+        if self.state != GAMEPAD:
+            self.sound_button().draw(self.screen, self.sounds.muted)
+        if self.toast_time > 0:
+            self.overlay(self.toast, self.fonts.body, 76)
         stats = self.controller.stats() if self.controller else None
         self.debug.draw(self.screen, self.clock.get_fps(), stats)
         if self.fade > 0:

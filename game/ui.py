@@ -75,3 +75,35 @@ class Menu:
     def draw(self, surface, font):
         for button in self.buttons:
             button.draw(surface, font)
+
+
+class SoundButton:
+    """Speaker icon that mutes and unmutes the sound."""
+
+    def __init__(self, rect):
+        self.rect = pygame.Rect(rect)
+
+    def hit(self, event):
+        return (event.type == pygame.MOUSEBUTTONUP and event.button == 1
+                and self.rect.collidepoint(event.pos))
+
+    def draw(self, surface, muted):
+        hover = self.rect.collidepoint(pygame.mouse.get_pos())
+        layer = pygame.Surface(self.rect.size, pygame.SRCALPHA)
+        pygame.draw.rect(layer, (14, 16, 24, 200 if hover else 150), layer.get_rect(),
+                         border_radius=10)
+        w, h = self.rect.size
+        color = theme.TEXT_DIM if muted else theme.TEXT
+        cy = h / 2
+        pygame.draw.polygon(layer, color, [(w * .22, cy - h * .12), (w * .36, cy - h * .12),
+                                           (w * .54, cy - h * .28), (w * .54, cy + h * .28),
+                                           (w * .36, cy + h * .12), (w * .22, cy + h * .12)])
+        if muted:
+            pygame.draw.line(layer, theme.BAD, (w * .62, cy - h * .18), (w * .84, cy + h * .18), 3)
+            pygame.draw.line(layer, theme.BAD, (w * .62, cy + h * .18), (w * .84, cy - h * .18), 3)
+        else:
+            for r in (0.14, 0.26):
+                box = pygame.Rect(0, 0, w * r * 2, h * r * 2.4)
+                box.center = (w * .56, cy)
+                pygame.draw.arc(layer, color, box, -0.9, 0.9, 2)
+        surface.blit(layer, self.rect.topleft)

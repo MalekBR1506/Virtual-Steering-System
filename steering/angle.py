@@ -1,4 +1,9 @@
-"""Steering angle from the line between two hands (pure logic, no webcam)."""
+"""Steering angle from the line between two hands (pure logic, no webcam).
+
+The camera image is mirrored before tracking (see tracking.webcam), so the hand
+on the right of the image is the user's right hand. Turning an imaginary wheel
+clockwise (right hand down, left hand up) gives a positive angle: steer right.
+"""
 import math
 
 # Landmarks around the palm: wrist and the base knuckle of each finger.
@@ -34,10 +39,15 @@ def apply_dead_zone(angle, dead_zone):
     return math.copysign(abs(angle) - dead_zone, angle)
 
 
-def normalize(angle, dead_zone, max_angle):
-    """Map an angle to a steering value in [-1, 1] using dead zone and max angle."""
+def normalize(angle, dead_zone, max_angle, curve=1.0):
+    """Map an angle to a steering value in [-1, 1] using dead zone and max angle.
+
+    curve > 1 makes small tilts give even smaller turns (finer control near
+    the center) while the full tilt still gives full steering.
+    """
     value = apply_dead_zone(angle, dead_zone) / (max_angle - dead_zone)
-    return max(-1.0, min(1.0, value))
+    value = max(-1.0, min(1.0, value))
+    return math.copysign(abs(value) ** curve, value)
 
 
 class Smoother:
@@ -47,11 +57,12 @@ class Smoother:
         self.alpha = alpha
         self.value = None
 
-    def update(self, x):
+    def update(self, x, alpha=None):
+        """Move toward x. `alpha` overrides the default for this step."""
         if self.value is None:
             self.value = x
         else:
-            self.value += self.alpha * (x - self.value)
+            self.value += (self.alpha if alpha is None else alpha) * (x - self.value)
         return self.value
 
     def reset(self):
@@ -61,10 +72,13 @@ class Smoother:
 class SteeringController:
     """Turns hand positions into a smoothed steering value in [-1, 1]."""
 
-    def __init__(self, dead_zone=5.0, max_angle=45.0, alpha=0.3, aspect=4 / 3):
+    def __init__(self, dead_zone=4.0, max_angle=40.0, alpha=0.3, aspect=4 / 3,
+                 curve=1.5, return_alpha=0.6):
         self.dead_zone = dead_zone
         self.max_angle = max_angle
         self.aspect = aspect
+        self.curve = curve
+        self.return_alpha = return_alpha  # faster smoothing when hands are level
         self.smoother = Smoother(alpha)
         self.angle = 0.0  # last raw angle, handy for display
 
@@ -72,8 +86,10 @@ class SteeringController:
         """Return the steering value for this frame."""
         self.angle = steering_angle(left, right, self.aspect)
         angle = max(-self.max_angle, min(self.max_angle, self.angle))
-        smoothed = self.smoother.update(angle)
-        return normalize(smoothed, self.dead_zone, self.max_angle)
+        # Straighten up quickly once the hands are level again.
+        level = abs(angle) <= self.dead_zone
+        smoothed = self.smoother.update(angle, self.return_alpha if level else None)
+        return normalize(smoothed, self.dead_zone, self.max_angle, self.curve)
 
     def reset(self):
         """Call when the hands are lost so old angles don't leak in."""

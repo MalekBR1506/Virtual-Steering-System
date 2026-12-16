@@ -27,6 +27,7 @@ class Hands:
     """
     left: list = field(default=None)
     right: list = field(default=None)
+    confidence: float = None   # mean detection confidence of the hands, 0..1
 
     @property
     def both(self):
@@ -58,7 +59,10 @@ class HandTracker:
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         result = self._landmarker.detect_for_video(image, timestamp_ms)
         hands = [[(p.x, p.y) for p in lm] for lm in result.hand_landmarks]
-        return assign_sides(hands)
+        scores = [cats[0].score for cats in result.handedness if cats]
+        found = assign_sides(hands)
+        found.confidence = sum(scores) / len(scores) if scores else None
+        return found
 
     def close(self):
         self._landmarker.close()

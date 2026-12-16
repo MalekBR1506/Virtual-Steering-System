@@ -4,6 +4,7 @@ import pygame
 from game import screens, storage, theme
 from game import settings as s
 from game.countdown import Countdown
+from game.debug import DebugOverlay
 from game.game import GAME_OVER, Game
 from game.hud import Hud
 from game.preview import draw_preview
@@ -53,6 +54,7 @@ class App:
         self.game.best = storage.load_best()
         self.countdown = Countdown()
         self.sounds = Sounds()
+        self.debug = DebugOverlay(self.fonts)
         self.controller = None
         self.notice = ""
         self.running = True
@@ -200,7 +202,9 @@ class App:
         pygame.quit()
 
     def handle_event(self, event):
-        if self.state == MENU:
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
+            self.debug.toggle()
+        elif self.state == MENU:
             self.handle_menu_event(event)
         elif self.state == HOWTO:
             if self.howto.handle_event(event) == screens.BACK:
@@ -320,6 +324,8 @@ class App:
                                          can_skip=self.calibration is not None)
         else:
             self.draw_game()
+        stats = self.controller.stats() if self.controller else None
+        self.debug.draw(self.screen, self.clock.get_fps(), stats)
         if self.fade > 0:
             veil = pygame.Surface((s.WIDTH, s.HEIGHT))
             veil.set_alpha(int(255 * self.fade * 0.8))

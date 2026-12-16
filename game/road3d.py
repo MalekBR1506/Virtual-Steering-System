@@ -423,7 +423,7 @@ class Road3D:
                                 [(sx - half, base_y), (sx + half, base_y), (sx, tip)])
 
     def _pole(self, surface, sx, sy, scale, col):
-        w = max(1.0, 60 * scale)
+        w = max(1.0, 38 * scale)
         side = -1 if sx < s.WIDTH / 2 else 1
         top = sy - 1900 * scale
         pygame.draw.rect(surface, col((90, 92, 100)), (sx - w / 2, top, w, 1900 * scale))

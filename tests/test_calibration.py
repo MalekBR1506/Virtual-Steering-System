@@ -10,6 +10,7 @@ from steering.controls import Controls
 from steering.calibration import (HOLD_STILL, SHOW_HANDS, STEADY, TOO_CLOSE, Calibration,
                                   Calibrator)
 from tracking.hand_tracker import Hands
+from tracking.pipeline import Stats
 
 
 def hand(cx, cy):
@@ -127,6 +128,9 @@ class FakeController:
 
     def set_calibration(self, calibration):
         self.calibration = calibration
+
+    def stats(self):
+        return Stats()
 
     def stop(self):
         pass

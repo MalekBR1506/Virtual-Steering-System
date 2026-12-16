@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Pseudo-3D arcade road: perspective, curves, hills, roadside trees, poles, signs and billboards, haze, and traffic scaled by distance. The physics are unchanged.
 - Calibration screen after Start: hold both hands straight for 2 seconds (progress ring). The neutral angle and hand distance are saved and used for steering; Recalibrate in the menu.
+- Debug overlay (F3): game FPS, camera and tracking FPS, end-to-end latency, inference time, hand-tracking confidence, dropped frames.
 - Start screen (Start, How to play, Keyboard mode, Quit) with mouse and keyboard navigation.
 - Illustrated How to play screen.
 - 3, 2, 1, GO! countdown with sound before every race; the car cannot move before GO.
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Screen fade transitions and a shared visual theme.
 
 ### Changed
+- Webcam capture and MediaPipe inference run in separate threads connected by a latest-frame slot, so slow tracking drops old frames instead of adding delay.
 - Controls now work like gripping a wheel: both fists drive, an open hand brakes, no hands slows the car.
 - Steering is proportional with a response curve and returns to straight quickly when the hands are level.
 - Everything is drawn relative to the player's speed; vehicles keep moving when the player brakes.

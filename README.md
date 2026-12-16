@@ -81,6 +81,33 @@ Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands i
 | R | Restart (with countdown) |
 | Up / Down, Enter, mouse | Move through and pick menu items |
 
+## Control a PC game (gamepad mode)
+
+Your hands can drive any PC racing game that supports an Xbox controller. Choose **Control a PC game**
+in the menu: the program plugs in a virtual Xbox 360 controller and sends your hand controls to it.
+
+| Hands | Controller |
+|---|---|
+| Tilt the hands (steer) | Left stick, left / right |
+| Two fists (drive) | Right trigger (RT) |
+| Open a hand (brake) | Left trigger (LT) |
+| No hands | Everything released |
+
+Setup (Windows only, once):
+
+1. Install the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) (it provides the virtual controller) and restart if the installer asks.
+2. `pip install vgamepad` (already part of `requirements.txt` on Windows).
+
+Use it:
+
+1. Start the program, choose **Control a PC game** and hold your hands straight for the calibration (Enter skips it if you calibrated before).
+2. A small preview window stays on top of everything, showing your hands and the stick and trigger values being sent. The main window can stay in the background.
+3. Start your racing game, open its controller settings and pick the "Xbox 360 Controller" (most games detect it automatically). Check that steering and the pedals respond.
+4. To stop, press Esc in the main window, or press Q or close the preview window. The virtual controller is unplugged.
+
+If something is missing, the menu tells you: "ViGEmBus driver not found" means step 1, "vgamepad is not installed" means step 2.
+Tip: if the game sees a real controller as well, unplug it or select the virtual one in the game's settings.
+
 ## Evaluation
 
 How well are the gestures recognised? `eval/evaluate_gestures.py` runs the game's hand tracker and

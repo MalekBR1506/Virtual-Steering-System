@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Calibration screen after Start: hold both hands straight for 2 seconds (progress ring). The neutral angle and hand distance are saved and used for steering; Recalibrate in the menu.
 - Debug overlay (F3): game FPS, camera and tracking FPS, end-to-end latency, inference time, hand-tracking confidence, dropped frames.
 - Gesture evaluation: `eval/evaluate_gestures.py` (accuracy, per-gesture precision and recall, confusion matrix PNG), `eval/record_clips.py` to film test clips, and instructions in `eval/README.md`.
+- Gamepad mode (Windows): the hands control a virtual Xbox 360 controller (steering to the left stick, drive to the right trigger, brake to the left trigger) so they work in any PC racing game. Menu option "Control a PC game", always-on-top preview window and a README section.
 - Start screen (Start, How to play, Keyboard mode, Quit) with mouse and keyboard navigation.
 - Illustrated How to play screen.
 - 3, 2, 1, GO! countdown with sound before every race; the car cannot move before GO.

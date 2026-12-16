@@ -16,6 +16,7 @@ from steering.calibration import Calibrator
 MENU = "menu"
 HOWTO = "howto"
 CALIBRATE = "calibrate"
+GAMEPAD = "gamepad"
 COUNTDOWN = "countdown"
 PLAY = "play"
 PAUSED = "paused"
@@ -32,6 +33,17 @@ def keyboard_controls(keys):
     steer = float(keys[pygame.K_RIGHT]) - float(keys[pygame.K_LEFT])
     throttle = float(keys[pygame.K_UP]) - float(keys[pygame.K_DOWN])
     return steer, throttle
+
+
+def create_gamepad():
+    """A virtual Xbox 360 controller (raises GamepadUnavailable if that is not possible)."""
+    from gamepad.output import GamepadOutput
+    return GamepadOutput()
+
+
+def open_gamepad_preview():
+    from gamepad.preview import PreviewWindow
+    return PreviewWindow()
 
 
 def start_hand_controller():
@@ -64,6 +76,10 @@ class App:
         self.menu = screens.MenuScreen(self.fonts, backdrop)
         self.howto = screens.HowToScreen(self.fonts, backdrop)
         self.calibration_screen = screens.CalibrationScreen(self.fonts, backdrop)
+        self.gamepad_screen = screens.GamepadScreen(self.fonts, backdrop)
+        self.gamepad = None
+        self.gamepad_window = None
+        self.gamepad_state = (0.0, 0.0, 0.0)
         self.calibrator = Calibrator()
         self.calibration = storage.load_calibration()
         self.after_calibration = None   # what to do when calibration ends: "play" or "menu"
@@ -125,19 +141,57 @@ class App:
             self.to_menu()
             if use_new:
                 self.menu.show_message("Calibration saved")
+        elif self.after_calibration == "gamepad":
+            self.begin_gamepad()
         else:
             if self.controller:
                 self.controller.large_preview = False
             self.begin_race()
 
+    def begin_gamepad(self):
+        """Plug in the virtual controller and open the small preview window."""
+        from gamepad.output import GamepadUnavailable
+        try:
+            self.gamepad = create_gamepad()
+        except GamepadUnavailable as error:
+            self.to_menu()
+            self.menu.show_message(str(error), 9.0, theme.BAD)
+            return
+        self.gamepad_window = open_gamepad_preview()
+        self.gamepad_state = (0.0, 0.0, 0.0)
+        self.state = GAMEPAD
+
+    def stop_gamepad(self):
+        if self.gamepad:
+            self.gamepad.close()
+            self.gamepad = None
+        if self.gamepad_window:
+            self.gamepad_window.close()
+            self.gamepad_window = None
+
+    def update_gamepad(self, dt):
+        self.gamepad_screen.update(dt)
+        if self.controller and self.controller.error:
+            error = self.controller.error
+            self.to_menu()
+            self.menu.show_message(error, 9.0, theme.BAD)
+            return
+        controls, preview = self.controller.get()
+        self.gamepad_state = self.gamepad.send(controls)
+        self.gamepad_window.show(preview, self.gamepad_state, controls.gesture)
+        if self.gamepad_window.closed:
+            self.to_menu()
+
     def update_calibration(self, dt):
         if self.controller and self.controller.error:
-            self.notice = f"{self.controller.error} - keyboard mode"
-            self.stop_controller()
-            if self.after_calibration == "menu":
-                self.state = MENU
-            else:
+            if self.after_calibration == "play":
+                self.notice = f"{self.controller.error} - keyboard mode"
+                self.stop_controller()
                 self.begin_race()
+            else:
+                error = self.controller.error
+                self.to_menu()
+                self.menu.show_message(error, 9.0, theme.BAD)
             return
         self.calibration_screen.update(dt)
         if self.calibrator.done:
@@ -161,6 +215,7 @@ class App:
             self.controller = None
 
     def to_menu(self):
+        self.stop_gamepad()
         self.stop_controller()
         self.state = MENU
 
@@ -198,6 +253,7 @@ class App:
             self.update(dt)
             self.draw()
             pygame.display.flip()
+        self.stop_gamepad()
         self.stop_controller()
         pygame.quit()
 
@@ -215,6 +271,9 @@ class App:
                 self.to_menu()
             elif action == screens.SKIP and self.calibration:
                 self.finish_calibration(False)
+        elif self.state == GAMEPAD:
+            if self.gamepad_screen.handle_event(event) == screens.BACK:
+                self.to_menu()
         elif self.state == PAUSED:
             if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_p):
                 self.resume()
@@ -237,6 +296,9 @@ class App:
         elif action == screens.RECALIBRATE:
             self.notice = ""
             self.start_calibration("menu")
+        elif action == screens.GAMEPAD:
+            self.notice = ""
+            self.start_calibration("gamepad")
         elif action == screens.KEYBOARD:
             self.start_game(webcam=False)
         elif action == screens.HOWTO:
@@ -263,6 +325,8 @@ class App:
             self.howto.update(dt)
         elif self.state == CALIBRATE:
             self.update_calibration(dt)
+        elif self.state == GAMEPAD:
+            self.update_gamepad(dt)
         else:
             self.update_game(dt)
 
@@ -318,6 +382,8 @@ class App:
             self.menu.draw(self.screen)
         elif self.state == HOWTO:
             self.howto.draw(self.screen)
+        elif self.state == GAMEPAD:
+            self.gamepad_screen.draw(self.screen, self.gamepad_state)
         elif self.state == CALIBRATE:
             preview = self.controller.get()[1] if self.controller else None
             self.calibration_screen.draw(self.screen, self.calibrator, preview,

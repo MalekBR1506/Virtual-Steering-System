@@ -1,8 +1,6 @@
 """Game state and rules. Drawing is kept apart from the logic in update()."""
 import random
 
-import pygame
-
 from game import settings as s
 from game.entities import Car, Vehicle, collides, lane_center
 from game.road import Road
@@ -28,6 +26,7 @@ class Game:
         self.spawn_timer = 0.0
         self.hands_lost = False
         self.steer = 0.0
+        self.new_best = False
         self._populate()
 
     def _populate(self):
@@ -57,6 +56,7 @@ class Game:
         for vehicle in self.traffic:
             if collides(self.player, vehicle):
                 self.state = GAME_OVER
+                self.new_best = int(self.score) > self.best
                 self.best = max(self.best, int(self.score))
                 break
 
@@ -145,19 +145,7 @@ class Game:
         if self.hands_lost and self.state == PLAYING:
             self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 250)
             self._center_text(surface, font, "Place both hands in view", (255, 200, 200), 300)
-        if self.state == GAME_OVER:
-            self._draw_game_over(surface, font, big_font)
 
     def _center_text(self, surface, font, text, color, y):
         img = font.render(text, True, color)
         surface.blit(img, img.get_rect(center=(s.WIDTH // 2, y)))
-
-    def _draw_game_over(self, surface, font, big_font):
-        shade = pygame.Surface((s.WIDTH, s.PLAY_HEIGHT), pygame.SRCALPHA)
-        shade.fill((0, 0, 0, 150))
-        surface.blit(shade, (0, 0))
-        self._center_text(surface, big_font, "GAME OVER", (255, 80, 80), s.PLAY_HEIGHT // 2 - 40)
-        self._center_text(surface, font, f"Score: {int(self.score)}", (255, 255, 255),
-                          s.PLAY_HEIGHT // 2 + 10)
-        self._center_text(surface, font, "Press R or Enter to restart", (220, 220, 220),
-                          s.PLAY_HEIGHT // 2 + 45)

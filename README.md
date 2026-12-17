@@ -7,25 +7,22 @@
 
 Steer a car in a pseudo-3D arcade racing game by holding your hands up to the webcam like a steering wheel. Both hands are tracked in real time with OpenCV and MediaPipe, and the angle of the line between them is the steering angle.
 
-![Demo](docs/demo.gif)
-
-> Demo GIF placeholder: record a short clip of the webcam game and save it as `docs/demo.gif`.
-
 ## Screenshots
 
-| Start screen | How to play |
-| --- | --- |
-| ![Start screen](docs/screenshots/menu.png) | ![How to play](docs/screenshots/how-to-play.png) |
-
-| Racing (keyboard mode shown) | Game over |
-| --- | --- |
-| ![Gameplay](docs/screenshots/gameplay-keyboard.png) | ![Game over](docs/screenshots/game-over.png) |
-
-| Calibration |
-| --- |
-| ![Calibration](docs/screenshots/calibration.png) |
-
-> Screenshot placeholder: add a webcam-mode capture (preview with the steering wheel on your hands) as `docs/screenshots/gameplay-webcam.png`.
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/gameplay-keyboard.png" alt="Racing on the 3D road" width="440"><br><sub><b>Racing on the 3D road</b></sub></td>
+    <td align="center"><img src="docs/screenshots/menu.png" alt="Start screen" width="440"><br><sub><b>Start screen</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/how-to-play.png" alt="How to play" width="440"><br><sub><b>How to play</b></sub></td>
+    <td align="center"><img src="docs/screenshots/calibration.png" alt="Calibration" width="440"><br><sub><b>Calibration</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/settings.png" alt="Camera and sound settings" width="440"><br><sub><b>Camera and sound settings</b></sub></td>
+    <td align="center"><img src="docs/screenshots/game-over.png" alt="Game over" width="440"><br><sub><b>Game over</b></sub></td>
+  </tr>
+</table>
 
 ## Features
 
@@ -157,15 +154,7 @@ python eval/evaluate_gestures.py     # results go to docs/evaluation/
 
 What to film and how is explained in [eval/README.md](eval/README.md).
 
-Results (to be filled in with the numbers and `docs/evaluation/confusion_matrix.png` from `results.md` once the clips are recorded):
-
-| Gesture | Frames | Precision | Recall |
-|---|---:|---:|---:|
-| drive (two fists) | - | - | - |
-| brake (an open hand) | - | - | - |
-| hold (half closed) | - | - | - |
-| none (no hands) | - | - | - |
-| **Overall accuracy** | - | | - |
+The script writes `docs/evaluation/results.md` (accuracy, precision and recall per gesture), `results.json` and `confusion_matrix.png`.
 
 ## Project layout
 

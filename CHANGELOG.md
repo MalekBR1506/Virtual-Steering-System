@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Steering is silent. Only a sharp turn at high speed adds a barely audible tyre scrub.
 
 ### Changed
+- README: clean two-column screenshots section (gameplay first, new Settings screenshot) and no placeholder text. The evaluation results table appears once results exist.
 - The webcam preview keeps the camera's true aspect ratio instead of being squeezed to 4:3, in the game, on the calibration screen and in the gamepad preview window.
 - The debug overlay (F3) shows the real camera resolution.
 - The synthesized engine tone and the synthesized tyre screech are removed. Sounds now fade out instead of cutting off when you mute or stop, and the passing-car whoosh is quieter.

@@ -80,7 +80,7 @@ def test_the_camera_is_started_with_the_levels_settings(monkeypatch):
         def start(self):
             pass
 
-    import virtual_steering.tracking.controller as controller_module
+    import virtual_steering.runtime.hand_controller as controller_module
     monkeypatch.setattr(controller_module, "HandController", Controller)
     controller = real_start_hand_controller()
     assert created["resolution"] == (640, 480) and controller.infer_width == 320

@@ -163,8 +163,9 @@ The script writes `docs/evaluation/results.md` (accuracy, precision and recall p
 
 ```
 src/virtual_steering/
-  tracking/   webcam capture, MediaPipe hand detection, threaded capture/inference pipeline, shared camera service
+  tracking/   webcam capture, MediaPipe hand detection, camera scan, shared camera service
   steering/   steering angle, calibration, smoothing, gesture detection, throttle, hands-to-controls mapping
+  runtime/    threaded capture/inference loop that joins tracking and steering
   game/       pseudo-3D road, cars and traffic, game rules, HUD, menus, sound, app state machine
   gamepad/    virtual Xbox 360 controller output and its always-on-top preview window
 tools/        benchmark, webcam demo, gesture evaluation and clip recorder

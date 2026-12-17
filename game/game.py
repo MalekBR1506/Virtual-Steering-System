@@ -4,6 +4,7 @@ import random
 from game import settings as s
 from game.entities import Car, Vehicle, collides, lane_center
 from game.road3d import Road3D
+from game import physics
 from steering.throttle import is_braking
 
 PLAYING = "playing"
@@ -19,10 +20,12 @@ class Game:
     def reset(self):
         self.state = PLAYING
         self.speed = s.START_SPEED
+        self.max_speed = s.MAX_SPEED
         self.dist = 0.0          # distance the player has driven (pixels)
         self.score = 0.0
         self.road = Road3D()
         self.throttle = 0.0
+        self.pedal = 0.0         # how far the engine pedal is pressed, 0..1
         self.player = Car(lane_center(s.LANES // 2), s.PLAYER_Y, s.PLAYER_COLOR)
         self.traffic = []
         self.spawn_timer = 0.0
@@ -65,16 +68,23 @@ class Game:
                 self.best = max(self.best, int(self.score))
                 break
 
+    @property
+    def speed_ratio(self):
+        return self.speed / self.max_speed
+
     def _update_speed(self, dt, throttle, hands_lost):
+        ratio = self.speed_ratio
+        if hands_lost or is_braking(throttle):
+            self.pedal = 0.0
+        else:
+            self.pedal = physics.pedal_for(throttle, ratio)
+        change = physics.acceleration(ratio, self.pedal)
         if hands_lost:
-            self.speed -= s.LOST_DECEL * dt
+            change -= s.LOST_DECEL
         elif is_braking(throttle):
-            self.speed -= s.BRAKE_POWER * dt
-        elif throttle > 0:
-            self.speed += s.ACCELERATION * throttle * dt
-        elif throttle < 0:
-            self.speed += s.LIFT_DECEL * throttle * dt
-        self.speed = max(0.0, min(s.MAX_SPEED, self.speed))
+            change -= s.BRAKE_DECEL
+        ratio = max(0.0, min(1.0, ratio + change * dt))
+        self.speed = ratio * self.max_speed
 
     def _steer(self, dt, steer):
         # Cars barely turn when standing still.
@@ -119,7 +129,7 @@ class Game:
         gap = abs(vehicle.x - self.player.x) / s.LANE_WIDTH
         if gap > 2.3:
             return
-        speed = abs(self.speed - vehicle.speed) / (0.5 * s.MAX_SPEED)
+        speed = abs(self.speed - vehicle.speed) / (0.5 * self.max_speed)
         self.passes.append(min(1.0, 0.25 + speed) * (1.0 if gap < 1.4 else 0.6))
 
     def _keep_lane_gaps(self):

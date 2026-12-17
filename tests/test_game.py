@@ -1,6 +1,8 @@
 import os
 import random
 
+import pytest
+
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 from game import settings as s  # noqa: E402
@@ -52,7 +54,7 @@ def test_drive_increases_speed_and_is_capped():
     assert g.speed > 0
     for _ in range(500):
         g.update(0.05, throttle=1)
-    assert g.speed == s.MAX_SPEED
+    assert g.speed == pytest.approx(s.MAX_SPEED, rel=0.001)
 
 
 def test_brake_decreases_speed():

@@ -1,15 +1,13 @@
 import threading
-import time
 
 import numpy as np
 import pygame
-import pytest
 
 from game import app as app_module
 from game import settings_screen, storage
 from tracking import cameras
-from tracking.cameras import (CameraInfo, CameraPreview, CameraScanner, choose_camera,
-                              device_names, scan)
+from tracking.cameras import CameraInfo, CameraScanner, choose_camera, device_names, scan
+from tracking.service import CameraService, ServicePreview
 
 WEBCAM = CameraInfo(0, "Integrated Webcam")
 DROID = CameraInfo(2, "DroidCam Source")
@@ -67,16 +65,9 @@ def test_scan_lists_only_the_indices_that_open_with_their_names():
     assert tried == [0, 1, 2]                      # only as many as Windows listed devices
 
 
-def test_scan_without_names_tries_ten_indices_and_calls_them_camera_n():
-    tried = []
-
-    def opener(index):
-        tried.append(index)
-        return index in (0, 4)
-
-    found = scan(opener=opener, names=lambda: [])
-    assert found == [CameraInfo(0, "Camera 0"), CameraInfo(4, "Camera 4")]
-    assert tried == list(range(10))
+def test_scan_without_names_calls_cameras_camera_n():
+    found = scan(opener=lambda index: index < 2, names=lambda: [])
+    assert found == [CameraInfo(0, "Camera 0"), CameraInfo(1, "Camera 1")]
 
 
 def test_scan_reports_each_camera_as_it_is_found_and_fills_in_missing_names():
@@ -128,79 +119,93 @@ def test_a_scan_that_crashes_just_finds_nothing():
     assert scanner.cameras == [] and scanner.finished and not scanner.scanning
 
 
-# --- the live preview ---------------------------------------------------------------------------
+# --- scanning around the open camera -------------------------------------------------------------
 
-class FakeCamera:
-    log = []
+def test_scan_stops_at_the_first_missing_index_when_windows_gave_no_names():
+    tried = []
 
-    def __init__(self, index, width=640, height=480):
-        self.index = index
-        self.size = (width, height)
-        FakeCamera.log.append(("open", index))
+    def opener(index):
+        tried.append(index)
+        return index in (0, 1)
 
-    def read(self):
-        return np.full((self.size[1], self.size[0], 3), 90, np.uint8)
-
-    def release(self):
-        FakeCamera.log.append(("release", self.index))
+    found = scan(opener=opener, names=lambda: [])
+    assert [c.index for c in found] == [0, 1] and tried == [0, 1, 2]
 
 
-def wait_for(condition, seconds=3.0):
-    end = time.time() + seconds
-    while time.time() < end:
-        if condition():
-            return True
-        time.sleep(0.01)
-    return False
+def test_scan_lists_the_open_camera_without_probing_it_again():
+    tried = []
+
+    def opener(index):
+        tried.append(index)
+        return True
+
+    found = scan(opener=opener, names=lambda: ["Integrated Webcam", "DroidCam Source"], skip=(0,))
+    assert [c.name for c in found] == ["Integrated Webcam", "DroidCam Source"]
+    assert tried == [1]
 
 
-@pytest.fixture
-def preview():
-    FakeCamera.log = []
-    shown = CameraPreview(open_camera=FakeCamera)
-    yield shown
-    shown.stop()
+# --- the shared camera -------------------------------------------------------------------------
+
+class FakeController:
+    def __init__(self, index=0):
+        self.camera_index = index
+        self.error = None
+        self.stopped = False
+        self.tracking = True
+        self.picture = np.zeros((240, 320, 3), np.uint8)
+
+    def get(self):
+        return None, self.picture
+
+    def stop(self):
+        self.stopped = True
 
 
-def test_preview_delivers_small_pictures_with_the_camera_aspect(preview):
-    preview.show(0)
-    assert wait_for(lambda: preview.get()[0] is not None)
-    frame, failed = preview.get()
+def test_the_camera_is_started_once_and_reused():
+    started = []
+    service = CameraService(lambda: started.append(FakeController()) or started[-1])
+    first = service.acquire((0, "auto"))
+    assert service.acquire((0, "auto")) is first and len(started) == 1
+    assert not first.stopped
+
+
+def test_a_different_camera_or_resolution_restarts_it():
+    started = []
+    service = CameraService(lambda: started.append(FakeController()) or started[-1])
+    first = service.acquire((0, "auto"))
+    second = service.acquire((0, "1280x720"))
+    assert first.stopped and second is not first and len(started) == 2
+
+
+def test_a_failed_camera_is_started_again():
+    started = []
+    service = CameraService(lambda: started.append(FakeController()) or started[-1])
+    first = service.acquire((0, "auto"))
+    first.error = "Could not open webcam 0"
+    assert service.open_index() is None
+    assert service.acquire((0, "auto")) is not first
+
+
+def test_open_index_and_stop():
+    service = CameraService(lambda: FakeController(3))
+    assert service.open_index() is None
+    camera = service.acquire((3, "auto"))
+    assert service.open_index() == 3
+    service.stop()
+    assert camera.stopped and service.controller is None and service.open_index() is None
+
+
+def test_the_settings_preview_shows_the_shared_cameras_picture():
+    camera = FakeController()
+    shown = ServicePreview(lambda: camera)
+    assert shown.get() == (None, False)
+    shown.show(0)
+    frame, failed = shown.get()
     assert frame.shape == (240, 320, 3) and not failed
-
-
-def test_switching_camera_lets_go_of_the_old_one_before_opening_the_new_one(preview):
-    preview.show(0)
-    assert wait_for(lambda: preview.get()[0] is not None)
-    preview.show(1)
-    assert wait_for(lambda: ("open", 1) in FakeCamera.log)
-    assert FakeCamera.log.index(("release", 0)) < FakeCamera.log.index(("open", 1))
-
-
-def test_stop_releases_the_camera_so_the_game_can_use_it(preview):
-    preview.show(0)
-    assert wait_for(lambda: preview.get()[0] is not None)
-    preview.stop()
-    assert preview.wait_released(3.0)
-    assert ("release", 0) in FakeCamera.log
-
-
-def test_preview_reports_a_camera_that_cannot_be_opened():
-    def broken(index):
-        raise RuntimeError("Could not open webcam")
-
-    shown = CameraPreview(open_camera=broken)
-    shown.show(7)
-    assert wait_for(lambda: shown.get()[1])
-    assert shown.get()[0] is None
+    camera.error = "gone"
+    assert shown.get() == (None, True)
     shown.stop()
-
-
-def test_showing_the_same_camera_again_does_nothing(preview):
-    preview.show(0)
-    preview.show(0)
-    assert wait_for(lambda: preview.get()[0] is not None)
-    assert FakeCamera.log.count(("open", 0)) == 1
+    assert shown.get() == (None, False)
 
 
 # --- settings screen ------------------------------------------------------------------------------
@@ -296,7 +301,7 @@ def test_settings_screen_draws_with_a_live_frame_and_a_message():
 def start_app(monkeypatch, found, saved=None):
     if saved:
         storage.save_camera(saved[0], "auto", name=saved[1])
-    monkeypatch.setattr(app_module, "scan", lambda: list(found))
+    monkeypatch.setattr(app_module, "scan", lambda skip=(): list(found))
     app = app_module.App()
     app.scanner.wait()
     app.update(0.016)
@@ -339,17 +344,16 @@ def test_no_cameras_at_all_keeps_the_saved_choice(monkeypatch):
 def test_keyboard_mode_does_not_scan_at_startup(monkeypatch):
     app = start_app(monkeypatch, [WEBCAM])
     assert app.scanner.generation == 1
-    monkeypatch.setattr(app_module, "scan", lambda: [])
+    monkeypatch.setattr(app_module, "scan", lambda skip=(): [])
     other = app_module.App(keyboard=True)
     assert not other.scanner.finished and not other.scanner.scanning
     pygame.quit()
 
 
-def test_entering_settings_scans_again_and_leaving_lets_go_of_the_camera(monkeypatch):
+def test_entering_settings_scans_again_and_the_camera_stays_open(monkeypatch):
     app = start_app(monkeypatch, [WEBCAM, DROID])
-    app.preview_log = log = []
+    shared = app.camera.controller
     shown = RecordingPreview()
-    shown.wait_released = lambda timeout=3.0: log.append("wait") or True
     app.camera_preview = app.settings_screen.preview = shown
     for _ in range(5):
         app.handle_event(key(pygame.K_DOWN))
@@ -359,13 +363,35 @@ def test_entering_settings_scans_again_and_leaving_lets_go_of_the_camera(monkeyp
     app.update(0.016)
     assert app.scanner.generation == 2 and ("show", 0) in shown.calls
     app.handle_event(key(pygame.K_ESCAPE))
-    assert app.state == app_module.MENU and shown.calls[-1] == ("stop",) and "wait" in log
+    assert app.state == app_module.MENU
+    assert app.camera.controller is shared and not shared.stopped
+    pygame.quit()
+
+
+def test_the_scan_leaves_the_open_camera_alone(monkeypatch):
+    seen = []
+    monkeypatch.setattr(app_module, "scan", lambda skip=(): seen.append(skip) or [WEBCAM])
+    app = app_module.App()
+    app.scanner.wait()
+    assert seen == [(0,)]
+    pygame.quit()
+
+
+def test_menu_screens_reuse_the_camera_without_restarting_it(monkeypatch):
+    app = start_app(monkeypatch, [WEBCAM])
+    shared = app.camera.controller
+    app.start_calibration("menu")
+    assert app.controller is shared and shared.tracking
+    app.to_menu()
+    assert not shared.tracking and app.camera.controller is shared and not shared.stopped
+    app.start_calibration("play")
+    assert app.controller is shared
     pygame.quit()
 
 
 def test_rescan_button_finds_a_camera_that_was_plugged_in(monkeypatch):
     found = [WEBCAM]
-    monkeypatch.setattr(app_module, "scan", lambda: list(found))
+    monkeypatch.setattr(app_module, "scan", lambda skip=(): list(found))
     app = app_module.App()
     app.scanner.wait()
     app.update(0.016)
@@ -379,5 +405,4 @@ def test_rescan_button_finds_a_camera_that_was_plugged_in(monkeypatch):
     app.update(0.016)
     names = [c.name for c in app.settings_screen.cameras]
     assert names == ["Integrated Webcam", "OBS Virtual Camera"]
-    app.camera_preview.stop()
     pygame.quit()

@@ -60,19 +60,23 @@ def _open_default(index):
     return cv2.VideoCapture(index)
 
 
-def scan(opener=None, names=None, max_index=MAX_INDEX, on_found=None):
+def scan(opener=None, names=None, max_index=MAX_INDEX, on_found=None, skip=()):
     """Return the cameras that open, with their names.
 
-    When Windows gave us the device names, only that many indices are tried: a missing
-    index would just be slow to fail. `on_found` is called with each camera as it is found.
+    When Windows gave us the device names, only that many indices are tried; without names the
+    scan stops at the first index that does not open. Indices in `skip` are already open in
+    this app: they are listed without being probed again. `on_found` is called with each
+    camera as it is found.
     """
     opener = opener or opens                 # looked up now, so tests can replace them
     known = list(names() if names else device_names())
     count = len(known) if known else max_index
     found = []
     for index in range(min(count, max_index)):
-        if not opener(index):
-            continue
+        if index not in skip and not opener(index):
+            if known:
+                continue
+            break
         name = known[index] if index < len(known) and known[index] else fallback_name(index)
         info = CameraInfo(index, name)
         found.append(info)
@@ -142,84 +146,3 @@ class CameraScanner:
         while self.scanning and time.time() < deadline:
             time.sleep(0.005)
         return not self.scanning
-
-
-class CameraPreview:
-    """Shows what one camera sees, for the settings screen. Runs in a background thread.
-
-    `show(index)` switches camera without blocking; `stop()` lets go of the camera so the game
-    can use it. `frame` is the latest small RGB picture (or None), `failed` is set when the
-    camera could not be opened.
-    """
-
-    WIDTH = 320
-
-    def __init__(self, open_camera=None):
-        self.open_camera = open_camera or _open_for_preview
-        self.index = None
-        self.frame = None
-        self.failed = False
-        self._stop = None
-        self._released = None
-        self._lock = threading.Lock()
-
-    def show(self, index):
-        if index == self.index and self._stop is not None and not self._stop.is_set():
-            return
-        self.stop()
-        with self._lock:
-            self.frame, self.failed = None, False
-        self.index = index
-        stop, released, previous = threading.Event(), threading.Event(), self._released
-        self._stop, self._released = stop, released
-        threading.Thread(target=self._run, args=(index, stop, released, previous),
-                         daemon=True, name="camera-preview").start()
-
-    def stop(self):
-        if self._stop is not None:
-            self._stop.set()
-        self.index = None
-
-    def get(self):
-        with self._lock:
-            return self.frame, self.failed
-
-    def wait_released(self, timeout=3.0):
-        """Wait until the camera is let go of (so something else can open it)."""
-        released = self._released
-        return True if released is None else released.wait(timeout)
-
-    def _run(self, index, stop, released, previous):
-        camera = None
-        try:
-            if previous is not None:
-                previous.wait(3.0)         # the old camera must be let go of first
-            if stop.is_set():
-                return
-            camera = self.open_camera(index)
-            while not stop.is_set():
-                image = camera.read()
-                if image is None:
-                    time.sleep(0.02)
-                    continue
-                h, w = image.shape[:2]
-                small = cv2.resize(image, (self.WIDTH, max(1, round(self.WIDTH * h / w))),
-                                   interpolation=cv2.INTER_AREA)
-                rgb = cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
-                with self._lock:
-                    if not stop.is_set():
-                        self.frame = rgb
-                time.sleep(0.03)
-        except Exception:
-            with self._lock:
-                if not stop.is_set():
-                    self.failed = True
-        finally:
-            if camera is not None:
-                camera.release()
-            released.set()
-
-
-def _open_for_preview(index):
-    from tracking.webcam import Webcam
-    return Webcam(index, (640, 480))

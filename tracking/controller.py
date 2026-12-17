@@ -49,6 +49,8 @@ class HandController:
         self.mapper = ControlMapper()
         self.error = None  # set if the camera or the model could not be started
         self.large_preview = False  # a bigger picture for the calibration screen
+        self.tracking = True        # False: only show the picture, skip hand tracking
+        self._opened = threading.Event()   # set once the camera has opened (or failed to)
         self.slot = LatestFrame()
         self._lock = threading.Lock()
         self._controls = Controls()
@@ -74,6 +76,10 @@ class HandController:
         ]
         for thread in self._threads:
             thread.start()
+
+    def wait_opened(self, timeout=5.0):
+        """Wait until the camera is open (or could not be), so nothing else probes it."""
+        return self._opened.wait(timeout)
 
     def stop(self):
         self._running = False
@@ -123,8 +129,10 @@ class HandController:
         except RuntimeError as error:
             self.error = str(error)
             self.slot.close()
+            self._opened.set()
             return
         self.camera_size = getattr(webcam, "size", None)
+        self._opened.set()
         seq = 0
         try:
             while self._running:
@@ -152,6 +160,9 @@ class HandController:
                 if frame is None:
                     continue
                 began = time.perf_counter()
+                if not self.tracking:
+                    self._publish_picture(frame, began)
+                    continue
                 hands = tracker.detect(frame.image, (frame.captured_at - start) * 1000)
                 controls = self.mapper.update(hands)
                 h, w = frame.image.shape[:2]
@@ -170,6 +181,24 @@ class HandController:
                     self._seq += 1
         finally:
             tracker.close()
+
+    def _publish_picture(self, frame, began):
+        """Keep the picture fresh while nothing needs hand tracking (menu, settings)."""
+        preview = self._plain_preview(frame.image)
+        done = time.perf_counter()
+        self._tracking_rate.tick(done)
+        with self._lock:
+            self._preview = preview
+            self._hands = None
+            self._captured_at = frame.captured_at
+            self._seq += 1
+
+    def _plain_preview(self, frame):
+        h, w = frame.shape[:2]
+        width = LARGE_PREVIEW_WIDTH if self.large_preview else self.preview_width
+        small = cv2.resize(frame, (width, max(1, round(width * h / w))),
+                           interpolation=cv2.INTER_AREA)
+        return cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
 
     def _make_preview(self, frame, hands, controls, current):
         """The whole camera picture (never cropped), shrunk to the preview width."""

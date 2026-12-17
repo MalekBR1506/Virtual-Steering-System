@@ -31,12 +31,18 @@ def shaped_noise(seconds, shape, seed):
     return np.fft.irfft(spectrum, n)
 
 
-def tyre_noise(seconds=1.2, seed=3):
-    """Soft tyre rolling/squeal: dull filtered noise with a slow wobble. Loops cleanly."""
-    wave = shaped_noise(seconds, lambda f: np.exp(-(((f - 750) / 420) ** 2)), seed)
-    t = np.arange(len(wave)) / RATE
-    wobble = 0.8 + 0.2 * np.sin(TWO_PI * round(3 * seconds) / seconds * t)
-    return to_int16(wave * wobble, 0.5)
+def brake_hiss(seconds=2.0, seed=3):
+    """The soft hiss of brakes being applied: airy noise (no tone). Loops cleanly."""
+    def shape(f):
+        return np.exp(-(((f - 2600) / 1700) ** 2)) * np.minimum(1, f / 600)
+    return to_int16(shaped_noise(seconds, shape, seed), 0.5)
+
+
+def soften(samples, cutoff=750.0):
+    """Take the brightness off a sound with a smooth low-pass (works on loops: it is circular)."""
+    spectrum = np.fft.rfft(samples)
+    freqs = np.fft.rfftfreq(len(samples), 1 / RATE)
+    return np.fft.irfft(spectrum / (1 + (freqs / cutoff) ** 2), len(samples))
 
 
 def wind(seconds=4.0, seed=11):

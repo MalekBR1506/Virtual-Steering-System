@@ -453,13 +453,15 @@ class App:
             ratio = game.speed / s.MAX_SPEED if playing else 0.0
             sounds.update_engine(ratio, game.throttle if playing else 0.0, dt)
             braking = playing and game.throttle < 0 and not game.hands_lost
-            sounds.update_tyres(braking, ratio, dt)
+            sounds.update_brakes(braking, ratio, dt)
+            sounds.update_scrub(game.steer if playing else 0.0, ratio, dt)
             sounds.update_wind(ratio)
             for closeness in game.passes if playing else ():
                 sounds.whoosh(closeness)
         else:
             sounds.stop_engine()
-            sounds.update_tyres(False, 0.0, dt)
+            sounds.update_brakes(False, 0.0, dt)
+            sounds.update_scrub(0.0, 0.0, dt)
             sounds.update_wind(0.0)
 
     def read_controls(self):

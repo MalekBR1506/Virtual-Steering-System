@@ -3,28 +3,43 @@
 The engine uses real recorded loops (game.engine_audio); the other sounds are generated
 in code (game.synth). Silent if there is no audio device.
 """
+import math
 import threading
 
 import numpy as np
 import pygame
 
 from game import synth
-from game.engine_audio import EngineAudio, engine_gain
+from game.engine_audio import EngineAudio, engine_gain, load_wav
 from game.engine_model import Drivetrain
-from game.synth import RATE
+from game.resources import resource_path
+from game.synth import RATE, to_int16
 
 FORMAT = (RATE, -16, 1)   # the mixer format every sound is made for
 CHUNK = 1024            # samples per engine chunk (about 46 ms)
-ENGINE, TYRES, MUSIC, WIND = 0, 1, 2, 3     # channels kept for the looping sounds
-RESERVED = 4
+ENGINE, SQUEAL, MUSIC, WIND, HISS, SCRUB = range(6)     # channels kept for the looping sounds
+RESERVED = 6
 MASTER_CAP = 0.8                # the volume slider's 100% is this fraction of full scale
 DEFAULT_VOLUME = 0.7
 MUSIC_VOLUME = 0.32
-TYRE_MIN_SPEED = 0.35           # only hard braking at speed makes the tyres sound
-TYRE_STOP_SPEED = 0.2
-TYRE_BRAKE_TIME = 0.25          # seconds of braking before the tyres start: taps stay silent
+SQUEAL_FROM = 0.5               # the tyres only squeal above this fraction of top speed
+SQUEAL_MAX = 0.55               # loudest squeal (the recording itself is already quiet-peaked)
+HISS_MAX = 0.12                 # the faint hiss of light braking
+SCRUB_MAX = 0.07                # the barely audible scrub in a sharp turn at speed
 WIND_MAX = 0.35
-WHOOSH_VOLUME = 0.55
+WHOOSH_VOLUME = 0.35
+FADE_MS = 150                   # fade when muting or stopping a sound
+
+
+def smoothstep(value, low, high):
+    """0 below `low`, 1 above `high`, and a smooth S-curve in between."""
+    t = min(1.0, max(0.0, (value - low) / (high - low)))
+    return t * t * (3 - 2 * t)
+
+
+def approach(value, target, rate, dt):
+    """Move `value` towards `target` smoothly (exponentially), so levels never jump."""
+    return value + (target - value) * (1 - math.exp(-rate * dt))
 
 
 class Sounds:
@@ -38,6 +53,8 @@ class Sounds:
         self.engine = None
         self.brake_time = 0.0
         self.wind_level = 0.0
+        self.hiss_level = self.squeal_level = self.scrub_level = 0.0
+        self.hiss_sound = self.squeal_sound = self.scrub_sound = None
         self.stereo = False
         try:
             # pygame.init() opens the mixer as 44.1 kHz stereo; all our sounds are mono at RATE,
@@ -60,7 +77,13 @@ class Sounds:
             "crash": make(synth.crash()),
             "whoosh": make(synth.whoosh()),
         }
-        self.tyre_sound = make(synth.tyre_noise())
+        self.hiss_sound = make(synth.brake_hiss())
+        try:
+            recording = load_wav(resource_path("assets", "sounds", "tyres", "squeal.wav"))
+            self.squeal_sound = make(to_int16(recording, 0.8))
+            self.scrub_sound = make(to_int16(synth.soften(recording), 0.8))
+        except (OSError, ValueError, EOFError):         # a missing file: no squeal, no crash
+            pass
         self.wind_sound = make(synth.wind())
         self.music_data = None    # synthesised in the background: it takes a moment
         self.music_sound = None
@@ -112,8 +135,8 @@ class Sounds:
             return
         if muted:
             for channel in self.channels:
-                channel.stop()
-            pygame.mixer.stop()
+                channel.fadeout(FADE_MS)               # fade out instead of cutting: no click
+            pygame.mixer.fadeout(FADE_MS)
         elif self.music_wanted:
             self._start_music()
 
@@ -152,26 +175,48 @@ class Sounds:
         if self.drivetrain.gear != 1 or self.drivetrain.rpm > 0.13 or self.drivetrain.shifts:
             self.drivetrain = Drivetrain()
         if self.enabled and self.channels[ENGINE].get_busy():
-            self.channels[ENGINE].stop()
+            self.channels[ENGINE].fadeout(FADE_MS)
             if self.engine is not None:
                 self.engine = EngineAudio(self.engine.loops)
 
-    # --- tyres ---------------------------------------------------------------------
+    # --- brakes and tyres ------------------------------------------------------------
 
-    def update_tyres(self, braking, speed_ratio, dt=1 / 60):
-        """A soft tyre noise, only while braking hard at speed (not on every brake tap)."""
+    def update_brakes(self, braking, speed_ratio, dt=1 / 60):
+        """Brake sounds. Light braking is only a faint hiss; the tyres squeal only when braking
+        hard at high speed, and the squeal grows and fades smoothly (never a sudden screech)."""
         self.brake_time = self.brake_time + dt if braking else 0.0
-        if not self.enabled:
+        speed = min(1.0, max(0.0, speed_ratio))
+        hiss = 0.0 if not braking else HISS_MAX * min(1.0, speed * 2.0)
+        squeal = 0.0
+        if braking:
+            force = smoothstep(speed, SQUEAL_FROM, 1.0)         # more speed = harder braking
+            squeal = SQUEAL_MAX * force * smoothstep(self.brake_time, 0.4, 1.6)
+        self.hiss_level = approach(self.hiss_level, hiss,
+                                   3.0 if hiss > self.hiss_level else 6.0, dt)
+        self.squeal_level = approach(self.squeal_level, squeal,
+                                     1.6 if squeal > self.squeal_level else 4.0, dt)
+        self._loop(HISS, self.hiss_sound, self.hiss_level)
+        self._loop(SQUEAL, self.squeal_sound, self.squeal_level)
+
+    def update_scrub(self, steer, speed_ratio, dt=1 / 60):
+        """Steering is silent, except for a barely audible tyre scrub in a sharp turn at speed."""
+        target = SCRUB_MAX * smoothstep(abs(steer), 0.6, 1.0) * smoothstep(speed_ratio, 0.7, 1.0)
+        self.scrub_level = approach(self.scrub_level, target, 2.0 if target > self.scrub_level
+                                    else 4.0, dt)
+        self._loop(SCRUB, self.scrub_sound, self.scrub_level)
+
+    def _loop(self, channel_number, sound, level):
+        """Play a looping sound at a smoothly changing level; stop it only once it is silent."""
+        if not self.enabled or sound is None:
             return
-        channel = self.channels[TYRES]
-        loud = (braking and not self.muted and self.brake_time >= TYRE_BRAKE_TIME
-                and speed_ratio > (TYRE_STOP_SPEED if channel.get_busy() else TYRE_MIN_SPEED))
-        if loud:
-            channel.set_volume(min(1.0, 0.25 + 0.5 * speed_ratio) * self.master)
-            if not channel.get_busy():
-                channel.play(self.tyre_sound, loops=-1)
-        elif channel.get_busy():
-            channel.fadeout(180)
+        channel = self.channels[channel_number]
+        if self.muted or level < 0.002:
+            if channel.get_busy() and not self.muted:
+                channel.stop()                      # already silent: nothing to click
+            return
+        channel.set_volume(level * self.master)
+        if not channel.get_busy():
+            channel.play(sound, loops=-1)
 
     # --- wind and road noise ----------------------------------------------------------
 

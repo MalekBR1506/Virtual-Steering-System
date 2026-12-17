@@ -20,8 +20,12 @@ CUTOFF_LOW, CUTOFF_HIGH = 1400.0, 3600.0   # low-pass cutoff (Hz) at idle and at
 
 
 def load_loop(name):
-    """Read a bundled loop as float samples at RATE, with the loop point smoothed."""
-    path = resource_path("assets", "sounds", "engine", f"{name}.wav")
+    """Read a bundled engine loop as float samples at RATE, with the loop point smoothed."""
+    return load_wav(resource_path("assets", "sounds", "engine", f"{name}.wav"))
+
+
+def load_wav(path):
+    """Read a 16-bit wav as float samples at RATE, with the loop point smoothed."""
     with wave.open(str(path), "rb") as handle:
         width, channels, rate = handle.getsampwidth(), handle.getnchannels(), handle.getframerate()
         raw = handle.readframes(handle.getnframes())

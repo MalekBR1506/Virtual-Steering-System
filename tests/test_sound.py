@@ -6,9 +6,10 @@ from game import app as app_module
 from game import settings as s
 from game import storage, synth
 from game.engine_audio import (LOOPS, EngineAudio, LowPass, engine_gain, firing_hz, layer_weights,
-                               load_loop)
+                               load_loop, load_wav)
 from game.engine_model import IDLE_RPM, Drivetrain
-from game.sound import Sounds
+from game.resources import resource_path
+from game.sound import (HISS, HISS_MAX, SCRUB, SCRUB_MAX, SQUEAL, SQUEAL_MAX, Sounds)
 
 
 def wait_until_silent(channel, seconds=3.0):
@@ -175,11 +176,31 @@ def test_slowing_down_changes_down_and_lowers_the_revs():
 
 # --- the other sounds --------------------------------------------------------------------------
 
-def test_tyre_noise_is_soft_and_loops_cleanly():
-    wave = synth.tyre_noise().astype(float)
-    assert 300 < dominant_frequency(wave) < 1400                # dull, not a shriek
-    assert np.abs(wave).max() <= 0.5 * 32767 + 1
-    assert abs(wave[0] - wave[-1]) < 0.3 * np.abs(wave).max()
+def test_the_squeal_is_a_real_recording_that_loops_smoothly():
+    squeal = load_wav(resource_path("assets", "sounds", "tyres", "squeal.wav"))
+    assert 2.5 < len(squeal) / synth.RATE < 4.0                 # a few seconds of real sound
+    assert np.max(np.abs(squeal)) == pytest.approx(0.5)
+    assert abs(squeal[0] - squeal[-1]) <= np.max(np.abs(np.diff(squeal)))
+    assert 500 < dominant_frequency(squeal) < 4000              # a squeal, not a rumble
+
+
+def test_the_scrub_is_a_duller_copy_of_the_recording():
+    squeal = load_wav(resource_path("assets", "sounds", "tyres", "squeal.wav"))
+    scrub = synth.soften(squeal)
+
+    def centroid(wave):
+        spectrum = np.abs(np.fft.rfft(wave))
+        return (spectrum * np.fft.rfftfreq(len(wave), 1 / synth.RATE)).sum() / spectrum.sum()
+    assert centroid(scrub) < 0.75 * centroid(squeal) and len(scrub) == len(squeal)
+
+
+def test_brake_hiss_is_airy_noise_not_a_tone():
+    hiss = synth.brake_hiss().astype(float)
+    spectrum = np.abs(np.fft.rfft(hiss))
+    freqs = np.fft.rfftfreq(len(hiss), 1 / synth.RATE)
+    band = spectrum[(freqs > 1500) & (freqs < 3500)]
+    assert band.max() < 4 * np.median(band)                     # no sharp peak: it is noise
+    assert abs(hiss[0] - hiss[-1]) < 0.3 * np.abs(hiss).max()
 
 
 def test_wind_is_low_and_airy_and_loops_cleanly():
@@ -235,25 +256,86 @@ def test_sounds_start_and_stop_with_the_dummy_audio_device(sounds):
         sounds.update_engine(ratio, 1.0)
     assert sounds.channels[0].get_busy()
     sounds.stop_engine()
-    assert not sounds.channels[0].get_busy()
+    assert wait_until_silent(sounds.channels[0])                   # fades out, no click
     assert sounds.gear == 1 and sounds.rpm == pytest.approx(IDLE_RPM)      # back to idle
 
 
-def test_tyres_only_sound_on_hard_braking_at_speed(sounds):
-    tyres = sounds.channels[1]
-    for _ in range(30):                                   # a long brake at crawling speed
-        sounds.update_tyres(True, 0.1, 1 / 60)
-    assert not tyres.get_busy()
-    sounds.update_tyres(False, 0.8, 1 / 60)
-    for _ in range(5):                                    # a quick tap at speed
-        sounds.update_tyres(True, 0.8, 1 / 60)
-    assert not tyres.get_busy()
-    sounds.update_tyres(False, 0.8, 1 / 60)
-    for _ in range(20):                                   # hard braking at speed
-        sounds.update_tyres(True, 0.8, 1 / 60)
-    assert tyres.get_busy()
-    sounds.update_tyres(False, 0.8, 1 / 60)
-    assert wait_until_silent(tyres)
+def brake(sounds, seconds, speed, braking=True, steps=None):
+    """Brake for a while; returns the squeal level after every frame."""
+    levels = []
+    for _ in range(int(seconds * 60)):
+        sounds.update_brakes(braking, speed, 1 / 60)
+        levels.append(sounds.squeal_level)
+    return levels
+
+
+def test_light_braking_is_nearly_silent_with_no_squeal(sounds):
+    levels = brake(sounds, 0.6, 0.3)                      # a short brake at moderate speed
+    assert max(levels) == 0 and not sounds.channels[SQUEAL].get_busy()
+    assert 0 < sounds.hiss_level <= HISS_MAX              # just a faint hiss
+    assert sounds.hiss_level * sounds.master < 0.1
+    brake(sounds, 3.0, 0.2)                               # even a long brake at low speed
+    assert sounds.squeal_level == 0 and not sounds.channels[SQUEAL].get_busy()
+
+
+def test_a_brake_tap_at_full_speed_does_not_squeal(sounds):
+    levels = brake(sounds, 0.2, 1.0)
+    assert max(levels) < 0.1 * SQUEAL_MAX
+
+
+def test_hard_braking_at_speed_makes_a_squeal_that_builds_up_gradually(sounds):
+    levels = brake(sounds, 3.0, 1.0)
+    assert sounds.channels[SQUEAL].get_busy()
+    assert levels == sorted(levels)                       # only ever grows while braking
+    assert 0.3 * SQUEAL_MAX < levels[-1] <= SQUEAL_MAX
+    assert max(np.diff(levels)) < 0.02                    # never a sudden jump
+    assert levels[15] < 0.1 * levels[-1]                  # silent at the start
+
+
+def test_the_squeal_grows_with_speed_and_fades_smoothly_after_braking(sounds):
+    slower = brake(sounds, 3.0, 0.65)[-1]
+    sounds.squeal_level = 0.0
+    sounds.brake_time = 0.0
+    faster = brake(sounds, 3.0, 1.0)[-1]
+    assert 0 < slower < faster
+    fade = brake(sounds, 2.0, 1.0, braking=False)
+    assert fade == sorted(fade, reverse=True) and fade[-1] < 0.01 * faster
+    steps = [b / a for a, b in zip([faster] + fade, fade) if a > 1e-4]
+    assert min(steps) > 0.9                              # never drops more than 10% in a frame
+    assert not sounds.channels[SQUEAL].get_busy()
+
+
+def test_squeal_volume_stays_under_the_master_cap(sounds):
+    sounds.set_volume(1.0)
+    brake(sounds, 3.0, 1.0)
+    assert sounds.channels[SQUEAL].get_volume() <= SQUEAL_MAX * sounds.master + 0.01
+    assert sounds.channels[SQUEAL].get_volume() < 0.5
+
+
+def steer(sounds, amount, speed, seconds=2.0):
+    levels = []
+    for _ in range(int(seconds * 60)):
+        sounds.update_scrub(amount, speed, 1 / 60)
+        levels.append(sounds.scrub_level)
+    return levels
+
+
+def test_steering_is_silent_in_normal_driving(sounds):
+    for amount, speed in ((1.0, 0.0), (1.0, 0.4), (0.4, 1.0), (0.0, 1.0), (-1.0, 0.5)):
+        assert max(steer(sounds, amount, speed)) == 0
+    assert not sounds.channels[SCRUB].get_busy()
+    assert not sounds.channels[SQUEAL].get_busy() and not sounds.channels[HISS].get_busy()
+
+
+def test_only_a_sharp_turn_at_high_speed_makes_a_barely_audible_scrub(sounds):
+    levels = steer(sounds, 1.0, 1.0)
+    assert sounds.channels[SCRUB].get_busy()
+    assert 0.5 * SCRUB_MAX < levels[-1] <= SCRUB_MAX
+    assert levels[-1] * sounds.master < 0.06              # barely audible
+    assert max(np.diff(levels)) < 0.01 and levels == sorted(levels)
+    steer(sounds, 0.0, 1.0, seconds=3.0)                  # straighten up: fades away smoothly
+    assert sounds.scrub_level < 0.002 and not sounds.channels[SCRUB].get_busy()
+    assert steer(sounds, -1.0, 1.0)[-1] > 0               # left works the same as right
 
 
 def test_wind_grows_with_speed_and_stops_when_standing(sounds):
@@ -316,7 +398,7 @@ def test_mute_silences_everything_and_unmute_brings_the_music_back(sounds):
     sounds.set_music(True)
     sounds.update_engine(0.5, 1)
     sounds.toggle_mute()
-    assert sounds.muted and not any(c.get_busy() for c in sounds.channels)
+    assert sounds.muted and all(wait_until_silent(c) for c in sounds.channels)  # fades out
     sounds.update_engine(0.5, 1)
     sounds.play("crash")
     assert not any(c.get_busy() for c in sounds.channels)
@@ -334,7 +416,8 @@ def test_sounds_are_silent_without_an_audio_device(monkeypatch):
     assert not snd.enabled
     snd.play("go")
     snd.update_engine(1, 1)
-    snd.update_tyres(True, 1, 1 / 60)
+    snd.update_brakes(True, 1, 1 / 60)
+    snd.update_scrub(1, 1, 1 / 60)
     snd.update_wind(1)
     snd.whoosh(1)
     snd.set_music(True)
@@ -377,14 +460,16 @@ def test_menu_has_music_and_driving_has_engine_noise():
     app.game.throttle = 1.0
     app.update_audio()
     assert app.sounds.channels[0].get_busy()
+    app.game.speed = s.MAX_SPEED * 0.95
     app.game.throttle = -1.0
-    for _ in range(30):
+    for _ in range(90):
         app.update_audio(1 / 60)
-    assert app.sounds.channels[1].get_busy()              # tyres sound while braking hard at speed
+    assert app.sounds.channels[SQUEAL].get_busy()          # squeal: hard braking at speed
+    assert app.sounds.channels[HISS].get_busy()
     assert app.sounds.channels[3].get_busy()              # and there is wind at speed
     app.state = app_module.PAUSED
     app.update_audio()
-    assert not app.sounds.channels[0].get_busy()
+    assert wait_until_silent(app.sounds.channels[0])     # the engine fades out
     pygame.quit()
 
 
@@ -444,3 +529,35 @@ def test_sounds_are_doubled_up_when_the_device_only_gives_stereo(sounds):
     sounds.stereo = False
     mono_sound = sounds.make_sound(mono)
     assert len(stereo_sound.get_raw()) == 2 * len(mono_sound.get_raw())
+
+
+def test_a_missing_squeal_recording_means_no_squeal_but_no_crash(monkeypatch):
+    from game import sound as sound_module
+    pygame.init()
+
+    def missing(path):
+        raise OSError("no file")
+
+    monkeypatch.setattr(sound_module, "load_wav", missing)
+    snd = Sounds()
+    assert snd.enabled and snd.squeal_sound is None
+    for _ in range(200):
+        snd.update_brakes(True, 1.0, 1 / 60)
+        snd.update_scrub(1.0, 1.0, 1 / 60)
+    assert not snd.channels[SQUEAL].get_busy()
+    snd.stop_all()
+
+
+def test_no_sound_changes_with_steering_in_the_app_loop():
+    app = app_module.App()
+    app.start_game(webcam=False)
+    app.state = app_module.PLAY
+    app.game.speed = s.MAX_SPEED * 0.6
+    app.game.throttle = 1.0
+    for steer_value in (-1, 1, -1, 1):
+        app.game.steer = steer_value
+        for _ in range(10):
+            app.update_audio(1 / 60)
+    assert not app.sounds.channels[SCRUB].get_busy()     # below the speed where a scrub can start
+    assert not app.sounds.channels[SQUEAL].get_busy()
+    pygame.quit()

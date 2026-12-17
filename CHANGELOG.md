@@ -21,10 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Sound: volume slider and sound on/off (saved).
 - Tyre noise only on hard braking at speed (a brake tap stays silent), light wind and road noise that grows with speed, and a short whoosh when a car passes.
 
+- Brake sounds: light braking is almost silent (a faint hiss while the revs drop); only hard braking at high speed makes a tyre squeal, from a real recording (CC BY 3.0, credited), that builds up gradually and fades out smoothly.
+- Steering is silent. Only a sharp turn at high speed adds a barely audible tyre scrub.
+
 ### Changed
 - The webcam preview keeps the camera's true aspect ratio instead of being squeezed to 4:3, in the game, on the calibration screen and in the gamepad preview window.
 - The debug overlay (F3) shows the real camera resolution.
-- The synthesized engine tone is removed. The tyre screech is replaced by a soft tyre noise.
+- The synthesized engine tone and the synthesized tyre screech are removed. Sounds now fade out instead of cutting off when you mute or stop, and the passing-car whoosh is quieter.
 
 ### Fixed
 - Sounds played in the wrong format: `pygame.init()` opened the audio mixer as 44.1 kHz stereo, but the game's mono 22.05 kHz sounds were played as if they were stereo, so they came out several times too fast and high. The game now opens the mixer in the format its sounds are made for.

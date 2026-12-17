@@ -1,8 +1,10 @@
 """In-game HUD: stats, controls help, steering bar, steering wheel, gesture and speed."""
 import pygame
 
+from game import physics
 from game import settings as s
 from game import theme
+from steering.throttle import is_braking
 from steering.wheel import wheel_geometry
 
 BAR_TOP = s.PLAY_HEIGHT
@@ -21,6 +23,15 @@ GESTURE_COLORS = {
 HELP_WEBCAM = ["Fists up: faster", "Fists down: slower", "Open a hand: brake",
                "Tilt hands: steer"]
 HELP_KEYBOARD = ["Up / Down: faster / slower", "Space: brake", "Left / Right: steer"]
+
+
+THROTTLE_BAR = pygame.Rect(548, BAR_TOP + 16, 14, s.HUD_HEIGHT - 32)
+
+
+def throttle_levels(game):
+    """What the throttle bar shows: (pedal 0..1, where the pedal holds speed 0..1, braking)."""
+    braking = is_braking(game.throttle)
+    return game.pedal, physics.hold_pedal(game.speed_ratio), braking
 
 
 def draw_wheel(surface, center, radius, angle_deg):
@@ -67,6 +78,7 @@ class Hud:
         pygame.draw.line(surface, (70, 76, 96), (0, BAR_TOP), (s.WIDTH, BAR_TOP), 2)
         self._draw_steering(surface, game.steer, angle)
         draw_wheel(surface, WHEEL_CENTER, WHEEL_RADIUS, self.wheel_angle)
+        self._draw_throttle(surface, game)
         self._draw_gesture_and_speed(surface, game, gesture)
 
     def _draw_stats(self, surface, game):
@@ -107,6 +119,20 @@ class Hud:
                              border_radius=7)
         pygame.draw.line(surface, theme.TEXT, (bar.centerx, bar.y - 4),
                          (bar.centerx, bar.bottom + 4), 2)
+
+    def _draw_throttle(self, surface, game):
+        pedal, hold, braking = throttle_levels(game)
+        bar = THROTTLE_BAR
+        pygame.draw.rect(surface, (60, 63, 76), bar, border_radius=7)
+        fill = int(pedal * bar.height)
+        if fill:
+            pygame.draw.rect(surface, theme.ACCENT, (bar.x, bar.bottom - fill, bar.width, fill),
+                             border_radius=7)
+        if braking:
+            pygame.draw.rect(surface, theme.BAD, bar, 2, border_radius=7)
+        y = bar.bottom - int(hold * bar.height)
+        pygame.draw.line(surface, theme.TEXT, (bar.x - 5, y), (bar.right + 5, y), 2)
+        theme.draw_text(surface, self.fonts.small, "HOLD", theme.TEXT_DIM, (bar.right + 9, y - 9))
 
     def _draw_gesture_and_speed(self, surface, game, gesture):
         f = self.fonts

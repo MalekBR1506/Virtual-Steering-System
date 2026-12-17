@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- HUD: a vertical throttle bar beside the steering wheel shows the pedal and a marker for where it holds the current speed; the speedometer stays at the right.
 - Easy, Normal and Hard difficulty in the menu (top speed and traffic density), saved with the other settings. Within a race the difficulty rises gradually over time, shown as a level in the HUD.
 - Analog throttle from hand height: while both hands grip, the average height of the hands sets the throttle. The calibrated neutral height holds the current speed, raised hands accelerate in proportion, lowered hands slow the car down gently. Dead zone, smoothing, and zones that adapt to your distance from the camera. An open hand still brakes.
 - Calibration also measures and saves your neutral hand height.

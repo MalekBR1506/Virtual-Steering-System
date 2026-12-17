@@ -81,6 +81,8 @@ class RoadView(Protocol):
 
 
 class Segment:
+    """One slice of the road: where it starts and ends in height, and how it curves."""
+
     __slots__ = ("index", "y1", "y2", "curve", "sprites")
 
     def __init__(self, index: int, y1: float, y2: float, curve: float) -> None:
@@ -150,6 +152,7 @@ def mix(color: Color, other: Color, amount: float) -> Color:
 
 
 def shade(color: Color, factor: float) -> Color:
+    """Darken (factor < 1) or lighten a colour."""
     r, g, b = (max(0, min(255, int(c * factor))) for c in color)
     return (r, g, b)
 
@@ -261,8 +264,6 @@ class Road3D:
         self.draw_segments = min(DRAW_SEGMENTS, segments)
         self.scenery = scenery
 
-    # --- background ----------------------------------------------------------
-
     def _make_sky(self) -> pygame.Surface:
         sky = pygame.Surface((self.width, HORIZON + 1))
         for y in range(HORIZON + 1):
@@ -297,8 +298,6 @@ class Road3D:
             surface, mix(GRASS_LIGHT, FOG, 0.85), (0, HORIZON, self.width, self.height - HORIZON)
         )
 
-    # --- projection ----------------------------------------------------------
-
     @staticmethod
     def project(rc: float, yrel: float, z: float) -> tuple[float, float, float]:
         """Screen x, y and scale for a point (sideways offset, height, depth) of the camera."""
@@ -310,9 +309,8 @@ class Road3D:
         t = (pos % SEG_LEN) / SEG_LEN
         return seg.y1 + (seg.y2 - seg.y1) * t
 
-    # --- drawing -------------------------------------------------------------
-
     def draw(self, surface: pygame.Surface, game: RoadView) -> None:
+        """Draw the sky, road, scenery and cars as seen from behind the player."""
         old_clip = surface.get_clip()
         surface.set_clip(pygame.Rect(0, 0, self.width, self.height))
         pos = game.dist * Z_PER_PIXEL

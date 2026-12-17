@@ -63,6 +63,8 @@ def compose(
 
 
 class PreviewWindow:
+    """A small always-on-top window that shows the camera picture and what the gamepad sends."""
+
     def __init__(self) -> None:
         cv2.namedWindow(TITLE, cv2.WINDOW_AUTOSIZE)
         cv2.setWindowProperty(TITLE, cv2.WND_PROP_TOPMOST, 1)
@@ -79,4 +81,5 @@ class PreviewWindow:
             self.closed = True
 
     def close(self) -> None:
+        """Close the window."""
         cv2.destroyWindow(TITLE)

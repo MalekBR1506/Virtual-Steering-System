@@ -31,6 +31,7 @@ def parse_resolution(text: str) -> tuple[int, int] | None:
 
 
 def resolution_text(size: tuple[int, int] | None) -> str:
+    """A resolution as text, e.g. "1280x720", or "auto"."""
     return "auto" if size is None else f"{size[0]}x{size[1]}"
 
 
@@ -91,6 +92,7 @@ class Webcam:
         return cast(Frame, cv2.flip(frame, 1))
 
     def release(self) -> None:
+        """Release the camera."""
         self.cap.release()
 
     def __enter__(self) -> Webcam:

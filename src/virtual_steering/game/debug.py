@@ -62,14 +62,18 @@ def lines_for(fps: int | float, stats: Stats | None) -> list[tuple[str, str, tup
 
 
 class DebugOverlay:
+    """Frame rate and camera timings, toggled with F3."""
+
     def __init__(self, fonts: Fonts) -> None:
         self.fonts = fonts
         self.visible = False
 
     def toggle(self) -> None:
+        """Show or hide the overlay."""
         self.visible = not self.visible
 
     def draw(self, surface: Surface, fps: int | float, stats: Stats | None) -> None:
+        """Draw the overlay if it is on."""
         if not self.visible:
             return
         rows = lines_for(fps, stats)

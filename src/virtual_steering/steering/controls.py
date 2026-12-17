@@ -31,6 +31,8 @@ LABELS = {DRIVE: LABEL_DRIVE, BRAKE: LABEL_BRAKE, NEUTRAL: LABEL_HOLD}
 
 @dataclass
 class Controls:
+    """What the hands ask for this frame."""
+
     steer: float = 0.0  # -1 (left) .. 1 (right)
     # -1 brake, 0 hold the speed, 1 full throttle; between -1 and 0 the car slows down gently
     throttle: float = 0.0
@@ -40,6 +42,8 @@ class Controls:
 
 
 class ControlMapper:
+    """Turns hands into Controls: steering, throttle and the hands-lost flag."""
+
     def __init__(
         self,
         steering: Any | None = None,

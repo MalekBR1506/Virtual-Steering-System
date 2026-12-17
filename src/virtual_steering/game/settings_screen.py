@@ -53,6 +53,7 @@ class Row:
         self.set = set or (lambda value: None)
 
     def adjust(self, delta: int) -> None:
+        """Change the value by one step (-1 or 1)."""
         if self.kind == "slider":
             self.set(min(1.0, max(0.0, round(self.get() + delta * 0.05, 2))))
         elif self.kind == "choice":
@@ -60,6 +61,8 @@ class Row:
 
 
 class SettingsScreen:
+    """The settings: camera, resolution, performance and sound."""
+
     def __init__(
         self,
         fonts: Fonts,
@@ -116,10 +119,9 @@ class SettingsScreen:
             ]
         self.rows.append(Row("Back", kind="button", section=""))
 
-    # --- values --------------------------------------------------------------------
-
     @property
     def scanning(self) -> bool:
+        """True while the camera scan runs."""
         return bool(self.scanner and self.scanner.scanning)
 
     def set_cameras(self, cameras: list[CameraInfo]) -> None:
@@ -131,6 +133,7 @@ class SettingsScreen:
         self.show_preview()
 
     def current(self) -> CameraInfo | None:
+        """The selected camera, if it is among the scanned ones."""
         return next((c for c in self.cameras if c.index == self.camera_index), None)
 
     def select(self, camera: CameraInfo) -> None:
@@ -197,9 +200,8 @@ class SettingsScreen:
         self.on_change()
         self.show_preview()
 
-    # --- input ---------------------------------------------------------------------
-
     def row_rect(self, i: int) -> pygame.Rect:
+        """The rectangle of row `i` on screen."""
         y = 104
         for k, row in enumerate(self.rows):
             if row.section:
@@ -212,6 +214,7 @@ class SettingsScreen:
         raise IndexError(i)
 
     def activate(self, row: Row) -> str | None:
+        """The action of a button row."""
         if row.label == "Back":
             return BACK
         if row.label == "Check the picture":
@@ -221,6 +224,7 @@ class SettingsScreen:
         return None
 
     def handle_event(self, event: pygame.event.Event) -> str | None:
+        """Handle a key or mouse event; returns BACK, CHECK, RESCAN or None."""
         if event.type == pygame.KEYDOWN:
             row = self.rows[self.index]
             if event.key == pygame.K_ESCAPE:
@@ -272,9 +276,11 @@ class SettingsScreen:
 
     @staticmethod
     def slider_track(rect: pygame.Rect) -> pygame.Rect:
+        """The part of a slider row that is clickable."""
         return pygame.Rect(rect.right - 320, rect.centery - 5, 230, 10)
 
     def update(self, dt: float) -> None:
+        """Animate the backdrop."""
         self.backdrop.update(dt)
 
     def draw_preview(self, surface: pygame.Surface) -> None:
@@ -316,9 +322,8 @@ class SettingsScreen:
             "center",
         )
 
-    # --- drawing -------------------------------------------------------------------
-
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the rows and the camera preview."""
         f = self.fonts
         self.backdrop.draw(surface, darkness=205)
         c = s.WIDTH // 2

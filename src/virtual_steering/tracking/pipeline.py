@@ -33,6 +33,7 @@ class LatestFrame:
         self.dropped = 0
 
     def put(self, frame: Capture) -> None:
+        """Store a frame, replacing one nobody took."""
         with self._cond:
             if self._frame is not None:
                 self.dropped += 1  # nobody took the previous frame in time
@@ -48,6 +49,7 @@ class LatestFrame:
             return frame
 
     def close(self) -> None:
+        """Wake up any waiting reader and refuse more waiting."""
         with self._cond:
             self._closed = True
             self._cond.notify_all()
@@ -63,6 +65,7 @@ class RateMeter:
         self._interval: float | None = None
 
     def tick(self, now: float | None = None) -> None:
+        """Record that one frame happened."""
         now = time.perf_counter() if now is None else now
         if self._last is not None and now > self._last:
             gap = now - self._last
@@ -73,6 +76,7 @@ class RateMeter:
         self._last = now
 
     def rate(self, now: float | None = None) -> float:
+        """Frames per second, or 0 when frames stopped coming."""
         now = time.perf_counter() if now is None else now
         if self._last is None or self._interval is None or now - self._last > self.stale_after:
             return 0.0
@@ -87,6 +91,7 @@ class Average:
         self.value: float | None = None
 
     def add(self, sample: float) -> float:
+        """Add a sample and return the new smoothed value."""
         if self.value is None:
             self.value = sample
         else:

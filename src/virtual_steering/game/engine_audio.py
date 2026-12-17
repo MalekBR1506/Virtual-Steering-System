@@ -43,6 +43,7 @@ def load_wav(path: Path) -> ndarray:
 
 
 def resample(samples: ndarray, src_rate: int, dst_rate: int) -> ndarray:
+    """Convert samples from one sample rate to another."""
     if src_rate == dst_rate:
         return samples
     if src_rate == 2 * dst_rate:
@@ -77,6 +78,7 @@ def layer_weights(rpm: float64 | float) -> ndarray:
 
 
 def firing_hz(rpm: float) -> float:
+    """How often the engine fires per second at this rpm (0..1)."""
     return IDLE_HZ + SPAN_HZ * min(max(rpm, 0.0), 1.0)
 
 
@@ -87,6 +89,7 @@ class LowPass:
         self.state = [0.0, 0.0]
 
     def process(self, samples: ndarray, cutoff: int | float) -> ndarray:
+        """Filter a block of samples with the given cutoff in Hz."""
         alpha = 1 - np.exp(-2 * np.pi * cutoff / RATE)
         a, b = self.state
         out = np.empty(len(samples))

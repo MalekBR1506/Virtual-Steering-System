@@ -21,6 +21,7 @@ class Countdown:
         self.reset()
 
     def reset(self) -> None:
+        """Start the countdown over."""
         self.index = 0
         self.t = 0.0
         self.finished = False
@@ -28,14 +29,17 @@ class Countdown:
 
     @property
     def label(self) -> str:
+        """The text to show now (3, 2, 1 or GO)."""
         return STEPS[min(self.index, len(STEPS) - 1)]
 
     @property
     def is_go(self) -> bool:
+        """True during the final GO step."""
         return self.index == len(STEPS) - 1
 
     @property
     def duration(self) -> float:
+        """How long the current step lasts, in seconds."""
         return GO_SECONDS if self.is_go else STEP_SECONDS
 
     @property
@@ -63,6 +67,7 @@ class Countdown:
         return begun
 
     def draw(self, surface: Surface, fonts: Fonts, hint: str = "") -> None:
+        """Draw the current step and a hint below it."""
         if self.finished:
             return
         shade = pygame.Surface((s.WIDTH, s.PLAY_HEIGHT), pygame.SRCALPHA)

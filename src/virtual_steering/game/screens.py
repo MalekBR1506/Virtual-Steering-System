@@ -22,7 +22,6 @@ if TYPE_CHECKING:
     from virtual_steering.steering.calibration import Calibrator
     from virtual_steering.tracking.framing import Framing
 
-# Actions returned by the screens.
 START = "start"
 KEYBOARD = "keyboard"
 HOWTO = "howto"
@@ -54,6 +53,7 @@ class Backdrop:
         self.time = 0.0
 
     def update(self, dt: float) -> None:
+        """Move the cars along."""
         self.time += dt
         self.dist += self.speed * dt
         self.steer = math.sin(self.time * 0.35) * 0.5
@@ -64,6 +64,7 @@ class Backdrop:
                 v.dist = self.dist + 1700
 
     def draw(self, surface: pygame.Surface, darkness: int = 150) -> None:
+        """Draw the road with a dark layer over it."""
         self.road.draw(surface, self)
         shade = pygame.Surface((s.WIDTH, s.HEIGHT), pygame.SRCALPHA)
         shade.fill((8, 10, 18, darkness))
@@ -71,6 +72,8 @@ class Backdrop:
 
 
 class MenuScreen:
+    """The start menu."""
+
     def __init__(self, fonts: Fonts, backdrop: Backdrop) -> None:
         self.fonts = fonts
         self.backdrop = backdrop
@@ -95,6 +98,7 @@ class MenuScreen:
         self.message_color = theme.GOOD
 
     def handle_event(self, event: pygame.event.Event) -> str | None:
+        """Return the chosen action, or None."""
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             return QUIT
         if event.type == pygame.KEYDOWN and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
@@ -110,14 +114,17 @@ class MenuScreen:
                 button.label = f"Difficulty: {name}"
 
     def show_message(self, text: str, seconds: float = 4.0, color: Color = theme.GOOD) -> None:
+        """Show a short note under the menu."""
         self.message, self.message_time, self.message_color = text, seconds, color
 
     def update(self, dt: float) -> None:
+        """Animate the backdrop and menu, and count down the message."""
         self.backdrop.update(dt)
         self.menu.update(dt)
         self.message_time = max(0.0, self.message_time - dt)
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the menu."""
         f = self.fonts
         self.backdrop.draw(surface)
         bob = math.sin(self.backdrop.time * 2) * 4
@@ -159,6 +166,7 @@ class CalibrationScreen:
         self.backdrop = backdrop
 
     def handle_event(self, event: pygame.event.Event) -> str | None:
+        """Return SKIP when the player asks to skip, else None."""
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 return BACK
@@ -167,6 +175,7 @@ class CalibrationScreen:
         return None
 
     def update(self, dt: float) -> None:
+        """Animate the backdrop."""
         self.backdrop.update(dt)
 
     def draw(
@@ -177,6 +186,7 @@ class CalibrationScreen:
         can_skip: bool,
         framing: Framing | None = None,
     ) -> None:
+        """Draw the camera picture, the progress and the framing hint."""
         f = self.fonts
         self.backdrop.draw(surface, darkness=205)
         c = s.WIDTH // 2
@@ -232,11 +242,13 @@ class GamepadScreen:
         self.backdrop = backdrop
 
     def handle_event(self, event: pygame.event.Event) -> str | None:
+        """Return BACK on Esc, else None."""
         if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
             return BACK
         return None
 
     def update(self, dt: float) -> None:
+        """Animate the backdrop."""
         self.backdrop.update(dt)
 
     def draw(self, surface: pygame.Surface, state: tuple[float, float, float]) -> None:
@@ -361,6 +373,8 @@ CARDS = [
 
 
 class HowToScreen:
+    """The How to play pages."""
+
     def __init__(self, fonts: Fonts, backdrop: Backdrop) -> None:
         self.fonts = fonts
         self.backdrop = backdrop
@@ -368,6 +382,7 @@ class HowToScreen:
         self.back.glow = 1.0
 
     def handle_event(self, event: pygame.event.Event) -> str | None:
+        """Page with the arrow keys; return BACK to leave."""
         if event.type == pygame.KEYDOWN and event.key in (
             pygame.K_ESCAPE,
             pygame.K_RETURN,
@@ -384,9 +399,11 @@ class HowToScreen:
         return None
 
     def update(self, dt: float) -> None:
+        """Animate the backdrop."""
         self.backdrop.update(dt)
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the current page."""
         f = self.fonts
         self.backdrop.draw(surface)
         theme.draw_text(surface, f.large, "How to play", theme.TEXT, (s.WIDTH // 2, 44), "center")

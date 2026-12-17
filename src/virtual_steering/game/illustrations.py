@@ -55,6 +55,7 @@ def draw_open_hand(surface: pygame.Surface, center: tuple[float, float], size: f
 def draw_arrow(
     surface: pygame.Surface, start: Point, end: Point, color: Color, width: int = 5
 ) -> None:
+    """Draw an arrow from `start` to `end`."""
     pygame.draw.line(surface, color, start, end, width)
     angle = math.atan2(end[1] - start[1], end[0] - start[0])
     for side in (-0.5, 0.5):
@@ -63,6 +64,7 @@ def draw_arrow(
 
 
 def hold_wheel(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """Illustration: hold the wheel with both hands."""
     center = rect.center
     draw_wheel(surface, center, min(rect.width, rect.height) * 0.36, 0)
     r = min(rect.width, rect.height) * 0.36
@@ -71,6 +73,7 @@ def hold_wheel(surface: pygame.Surface, rect: pygame.Rect) -> None:
 
 
 def steer(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """Illustration: turn the wheel to steer."""
     left = pygame.Rect(rect.x, rect.y, rect.width // 2, rect.height)
     right = pygame.Rect(rect.centerx, rect.y, rect.width // 2, rect.height)
     r = rect.width * 0.17
@@ -93,6 +96,7 @@ def throttle(surface: pygame.Surface, rect: pygame.Rect) -> None:
 
 
 def brake(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """Illustration: open a hand to brake."""
     c = rect.center
     draw_open_hand(surface, (c[0] - 4, c[1] - 6), 60)
     badge = (rect.right - 34, rect.top + 30)
@@ -103,6 +107,7 @@ def brake(surface: pygame.Surface, rect: pygame.Rect) -> None:
 
 
 def stay_in_view(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """Illustration: keep both hands in the picture."""
     frame = rect.inflate(-30, -16)
     pygame.draw.rect(surface, (24, 28, 40), frame, border_radius=10)
     pygame.draw.rect(surface, theme.TEXT_DIM, frame, 3, border_radius=10)
@@ -112,6 +117,7 @@ def stay_in_view(surface: pygame.Surface, rect: pygame.Rect) -> None:
 
 
 def distance(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """Illustration: sit about an arm's length from the camera."""
     cam = pygame.Rect(0, 0, 44, 30)
     cam.midleft = (rect.left + 16, rect.centery)
     pygame.draw.rect(surface, theme.TEXT_DIM, cam, border_radius=6)
@@ -136,6 +142,7 @@ def distance(surface: pygame.Surface, rect: pygame.Rect) -> None:
 
 
 def lighting(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """Illustration: light the room from the front."""
     c = (rect.centerx, rect.centery - 6)
     pygame.draw.circle(surface, theme.ACCENT, c, 20)
     for i in range(8):
@@ -150,6 +157,7 @@ def lighting(surface: pygame.Surface, rect: pygame.Rect) -> None:
 
 
 def keyboard(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """Illustration: the keyboard controls."""
     c = rect.center
     keys = {"up": (0, -26), "left": (-34, 8), "down": (0, 8), "right": (34, 8)}
     for name, (dx, dy) in keys.items():

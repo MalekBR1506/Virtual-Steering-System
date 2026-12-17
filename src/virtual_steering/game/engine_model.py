@@ -17,10 +17,13 @@ SHIFT_DIP = 0.05  # the revs sag a little extra while the clutch is out
 
 
 def clamp(value: int | float, low: float = 0.0, high: float = 1.0) -> float:
+    """Limit `value` to the range low..high."""
     return max(low, min(high, value))
 
 
 class Drivetrain:
+    """Gearbox and engine revs: picks the gear from the speed and shifts with a short pause."""
+
     def __init__(self) -> None:
         self.gear = 1
         self.rpm = IDLE_RPM
@@ -30,6 +33,7 @@ class Drivetrain:
 
     @property
     def shifting(self) -> bool:
+        """True while a gear change is in progress."""
         return self.shift_left > 0
 
     def gear_rpm(self, speed: float, gear: int) -> float:

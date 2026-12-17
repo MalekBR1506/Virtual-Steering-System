@@ -9,6 +9,8 @@ from virtual_steering.game import settings as s
 
 @dataclass(frozen=True)
 class Difficulty:
+    """One difficulty level: how fast, how busy, and how long the ramp-up lasts."""
+
     name: str
     max_speed: float  # top speed at full strength (pixels per second)
     traffic: int  # cars kept ahead of the player at full strength
@@ -29,6 +31,7 @@ def by_name(name: str | None) -> Difficulty:
 
 
 def next_mode(mode: Difficulty) -> Difficulty:
+    """The difficulty after `mode`, wrapping around."""
     return MODES[(MODES.index(mode) + 1) % len(MODES)]
 
 

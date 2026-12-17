@@ -74,6 +74,7 @@ class Debouncer:
         self._count = 0
 
     def update(self, value: str) -> str:
+        """Feed the newest value; returns the value once it has been stable for enough frames."""
         if value == self.value:
             self._candidate, self._count = value, 0
         elif value == self._candidate:

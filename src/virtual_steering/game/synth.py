@@ -22,10 +22,8 @@ def to_int16(wave: ndarray, peak: float = 1.0) -> ndarray:
 
 
 def midi_hz(note: int) -> float:
+    """Frequency in Hz of a MIDI note number."""
     return 440.0 * 2 ** ((note - 69) / 12)
-
-
-# --- effects -----------------------------------------------------------------
 
 
 def shaped_noise(seconds: float, shape: Callable[[ndarray], ndarray], seed: int) -> ndarray:
@@ -98,8 +96,6 @@ def beep(freq: int, seconds: float, volume: float = 0.4) -> ndarray:
     envelope = np.minimum(1.0, t / 0.01) * np.exp(-3.0 * t / seconds)
     return np.asarray((np.sin(TWO_PI * freq * t) * envelope * volume * 32767).astype(np.int16))
 
-
-# --- menu music --------------------------------------------------------------
 
 BPM = 112
 CHORDS = [(45, (0, 3, 7)), (41, (0, 4, 7)), (48, (0, 4, 7)), (43, (0, 4, 7))]  # Am F C G

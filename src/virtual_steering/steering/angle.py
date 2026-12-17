@@ -86,6 +86,7 @@ class Smoother:
         return self.value
 
     def reset(self) -> None:
+        """Forget the previous value."""
         self.value = None
 
 

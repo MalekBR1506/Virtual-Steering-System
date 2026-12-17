@@ -37,7 +37,7 @@ Steer a car in a pseudo-3D arcade racing game by holding your hands up to the we
 - Wide camera view: the webcam opens at 1280x720 (or 640x480 if that is all it has) and the whole picture goes to the tracker, never cropped
 - Framing guide on the preview: two hand zones, "Move back" when a hand touches the edge or is too close, "Good position" when both hands are fully visible
 - Camera settings: finds the cameras that really work (scanned in the background), shows their real Windows names (e.g. "Integrated Webcam", "OBS Virtual Camera") with a small live preview, a Rescan button, and falls back to the first working camera if the saved one is gone
-- Settings screen also has resolution, volume and sound on/off (saved)
+- Settings screen also has resolution, a Performance level (High / Balanced / Low), volume and sound on/off (saved)
 - Keyboard mode for when there is no webcam
 - Gamepad mode: use your hands in any PC racing game through a virtual Xbox controller (Windows)
 - Recorded engine loops with gears and revs, soft tyre noise on hard braking, wind and road noise, passing-car whoosh, crash sound and menu music; volume slider and mute in Settings

@@ -54,11 +54,11 @@ class HandTracker:
         self._last_ts = -1
 
     def detect(self, frame_bgr, timestamp_ms):
-        """Detect hands in a BGR frame and return a Hands object."""
+        """Detect hands in a BGR frame (already shrunk, see `shrink`) and return a Hands object."""
         # Timestamps must strictly increase for VIDEO mode.
         timestamp_ms = max(int(timestamp_ms), self._last_ts + 1)
         self._last_ts = timestamp_ms
-        rgb = cv2.cvtColor(shrink(frame_bgr), cv2.COLOR_BGR2RGB)
+        rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         result = self._landmarker.detect_for_video(image, timestamp_ms)
         hands = [[(p.x, p.y) for p in lm] for lm in result.hand_landmarks]

@@ -97,6 +97,16 @@ def save_volume(volume, path=None):
     update_data(path, volume=round(float(volume), 2))
 
 
+def load_performance(path=None):
+    """The saved performance level name, or "" if the player never chose one."""
+    name = load_data(path).get("performance", "")
+    return name if isinstance(name, str) else ""
+
+
+def save_performance(name, path=None):
+    update_data(path, performance=str(name))
+
+
 def load_difficulty(path=None):
     """The saved difficulty name ("Normal" if there is none)."""
     name = load_data(path).get("difficulty", "Normal")

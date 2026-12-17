@@ -2,6 +2,7 @@
 import pygame
 
 from game import difficulty as modes
+from game import performance as levels
 from game import screens, storage, theme
 from game import settings as s
 from game.countdown import Countdown
@@ -59,7 +60,9 @@ def start_hand_controller():
     """Start webcam tracking in the background (the window opens right away)."""
     from tracking.controller import HandController
     index, resolution = storage.load_camera()
-    controller = HandController(index, parse_resolution(resolution))
+    level = levels.by_name(storage.load_performance())
+    controller = HandController(index, parse_resolution(resolution) or level.camera)
+    controller.infer_width = level.infer_width
     controller.start()
     return controller
 
@@ -92,6 +95,9 @@ class App:
         backdrop = screens.Backdrop()
         self.menu = screens.MenuScreen(self.fonts, backdrop)
         self.menu.set_difficulty(self.difficulty.name)
+        self.backdrop = backdrop
+        self.performance = levels.by_name(storage.load_performance())
+        self.apply_performance()
         self.howto = screens.HowToScreen(self.fonts, backdrop)
         self.calibration_screen = screens.CalibrationScreen(self.fonts, backdrop)
         self.gamepad_screen = screens.GamepadScreen(self.fonts, backdrop)
@@ -103,7 +109,7 @@ class App:
         self.settings_screen = SettingsScreen(
             self.fonts, backdrop, camera_index, resolution, on_change=self.save_settings,
             sounds=self.sounds, camera_name=storage.load_camera_name(), scanner=self.scanner,
-            preview=self.camera_preview)
+            preview=self.camera_preview, performance=self.performance.name)
         if not keyboard:
             self.show_camera_picture()      # open the camera once, in the background
             self.scanner.start()
@@ -144,7 +150,7 @@ class App:
 
     def use_camera(self, tracking):
         """The shared camera (started if needed); `tracking` turns hand tracking on or off."""
-        controller = self.camera.acquire(storage.load_camera())
+        controller = self.camera.acquire((storage.load_camera(), self.performance.name))
         controller.tracking = tracking
         return controller
 
@@ -185,8 +191,17 @@ class App:
             screen.message = "No working camera found"
         screen.set_cameras(cameras)
 
+    def apply_performance(self):
+        """Give the road (game and menu background) the detail of the chosen level."""
+        for road in (self.game.road, self.backdrop.road):
+            road.set_detail(self.performance.road_segments, self.performance.scenery)
+
     def save_settings(self):
         screen = self.settings_screen
+        if screen.performance != self.performance.name:
+            self.performance = levels.by_name(screen.performance)
+            storage.save_performance(self.performance.name)
+            self.apply_performance()
         storage.save_camera(screen.camera_index, screen.resolution, name=screen.camera_name)
         storage.save_volume(self.sounds.volume)
         storage.save_muted(self.sounds.muted)

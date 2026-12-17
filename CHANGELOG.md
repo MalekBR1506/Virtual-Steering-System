@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Performance setting (High, Balanced, Low) in Settings. It changes the camera resolution used by Auto, the size of the frame given to hand tracking, and how far ahead and how detailed the road is drawn. The default follows the PC's processor (12 threads: High; Low roughly halves the frame time).
 - tools/benchmark.py measures MediaPipe time per frame, render time per frame and, with --camera, the live capture and tracking metrics.
 - HUD: a vertical throttle bar beside the steering wheel shows the pedal and a marker for where it holds the current speed; the speedometer stays at the right.
 - Easy, Normal and Hard difficulty in the menu (top speed and traffic density), saved with the other settings. Within a race the difficulty rises gradually over time, shown as a level in the HUD.

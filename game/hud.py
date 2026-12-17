@@ -18,9 +18,9 @@ GESTURE_COLORS = {
     "KEYS": theme.INFO,
 }
 
-HELP_WEBCAM = ["Both fists: drive", "Open a hand: brake", "Tilt hands: steer",
-               "No hands: slow down"]
-HELP_KEYBOARD = ["Up: drive", "Down: brake", "Left / Right: steer"]
+HELP_WEBCAM = ["Fists up: faster", "Fists down: slower", "Open a hand: brake",
+               "Tilt hands: steer"]
+HELP_KEYBOARD = ["Up / Down: faster / slower", "Space: brake", "Left / Right: steer"]
 
 
 def draw_wheel(surface, center, radius, angle_deg):

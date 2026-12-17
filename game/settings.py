@@ -19,6 +19,7 @@ ACCELERATION = 220.0
 BRAKE_POWER = 500.0
 FRICTION = 25.0           # slow decay when coasting
 LOST_DECEL = 260.0        # decay while hands are lost
+LIFT_DECEL = 220.0        # slow-down per unit of lowered-hands throttle (gentle)
 LATERAL_SPEED = 380.0     # sideways pixels per second at full steering
 
 # Traffic: every vehicle has its own speed and keeps driving whatever the player does.

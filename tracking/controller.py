@@ -101,7 +101,7 @@ class HandController:
 
     def set_calibration(self, calibration):
         """Use a saved or fresh Calibration for steering."""
-        self.mapper.steering.set_calibration(calibration)
+        self.mapper.set_calibration(calibration)
 
     def stats(self):
         with self._lock:

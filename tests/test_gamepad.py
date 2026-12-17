@@ -15,7 +15,7 @@ from tracking.framing import NO_HANDS, Framing
 def test_mapping_steering_drive_and_brake():
     assert map_controls(Controls(steer=0.5, throttle=1.0, hands_lost=False)) == (0.5, 0.0, 1.0)
     assert map_controls(Controls(steer=-1.0, throttle=-1.0, hands_lost=False)) == (-1.0, 1.0, 0.0)
-    assert map_controls(Controls(steer=0.0, throttle=0.0, hands_lost=False)) == (0.0, 0.0, 0.0)
+    assert map_controls(Controls(steer=0.0, throttle=0.0, hands_lost=False)) == (0.0, 0.0, 0.35)
 
 
 def test_mapping_is_clamped_and_released_without_hands():

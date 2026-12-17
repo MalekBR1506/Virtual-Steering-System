@@ -15,6 +15,8 @@ from game.sound import Sounds
 from game.theme import Fonts
 from game.ui import Button, Menu, SoundButton
 from steering.calibration import Calibrator
+from steering.throttle import BRAKE as BRAKE_THROTTLE
+from steering.throttle import KeyboardThrottle, is_braking
 from tracking.webcam import parse_resolution
 
 MENU = "menu"
@@ -35,9 +37,9 @@ PANEL = pygame.Rect((s.WIDTH - PANEL_W) // 2, 90, PANEL_W, PANEL_H)
 
 
 def keyboard_controls(keys):
+    """(steer, up, down, brake): Up and Down act like raising and lowering the hands."""
     steer = float(keys[pygame.K_RIGHT]) - float(keys[pygame.K_LEFT])
-    throttle = float(keys[pygame.K_UP]) - float(keys[pygame.K_DOWN])
-    return steer, throttle
+    return steer, bool(keys[pygame.K_UP]), bool(keys[pygame.K_DOWN]), bool(keys[pygame.K_SPACE])
 
 
 def create_gamepad():
@@ -71,6 +73,7 @@ class App:
         self.game = Game()
         self.game.best = storage.load_best()
         self.countdown = Countdown()
+        self.keyboard_throttle = KeyboardThrottle()
         self.sounds = Sounds(muted=storage.load_muted(), volume=storage.load_volume())
         self.sound_buttons = {
             "menu": SoundButton((s.WIDTH - 56, 14, 42, 42)),
@@ -280,6 +283,7 @@ class App:
     def begin_race(self):
         """Reset the game and run the 3, 2, 1, GO! countdown. The car cannot move until GO."""
         self.game.reset()
+        self.keyboard_throttle.reset()
         self.countdown.reset()
         self.pause_menu.index = 0
         self.over_menu.index = 0
@@ -452,7 +456,7 @@ class App:
             playing = self.state == PLAY
             ratio = game.speed / s.MAX_SPEED if playing else 0.0
             sounds.update_engine(ratio, game.throttle if playing else 0.0, dt)
-            braking = playing and game.throttle < 0 and not game.hands_lost
+            braking = playing and is_braking(game.throttle) and not game.hands_lost
             sounds.update_brakes(braking, ratio, dt)
             sounds.update_scrub(game.steer if playing else 0.0, ratio, dt)
             sounds.update_wind(ratio)
@@ -464,7 +468,7 @@ class App:
             sounds.update_scrub(0.0, 0.0, dt)
             sounds.update_wind(0.0)
 
-    def read_controls(self):
+    def read_controls(self, dt=1 / 60):
         """Return (steer, throttle, hands_lost, ready) from the webcam or the keyboard."""
         if self.controller and self.controller.error:
             self.notice = f"{self.controller.error} - keyboard mode"
@@ -477,11 +481,12 @@ class App:
             # wait until the camera is running
             return (controls.steer, controls.throttle, controls.hands_lost,
                     self.preview is not None)
-        steer, throttle = keyboard_controls(pygame.key.get_pressed())
-        return steer, throttle, False, True
+        steer, up, down, brake = keyboard_controls(pygame.key.get_pressed())
+        throttle = self.keyboard_throttle.update(dt, up, down)
+        return steer, BRAKE_THROTTLE if brake else throttle, False, True
 
     def update_game(self, dt):
-        steer, throttle, lost, ready = self.read_controls()
+        steer, throttle, lost, ready = self.read_controls(dt)
         mouse = pygame.mouse.get_pos()
         for button in self.hud_buttons:
             button.update(dt, button.rect.collidepoint(mouse))

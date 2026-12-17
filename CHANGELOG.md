@@ -7,28 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
 ### Added
 - Wide camera view: the webcam opens at its widest native mode (1920x1080, 1280x720, then 640x480) with a graceful fallback. The full, uncropped picture goes to MediaPipe.
-- Framing guide on the camera preview: two hand zones, "Move back" when a hand touches the edge or is too close, "Good position" when both hands are fully visible. Also shown on the calibration screen.
-- Settings screen in the menu: camera index and resolution (saved), plus "Check the picture".
-- Camera settings now detect which cameras really open (indices 0 to 9, in a background thread so the menu never freezes) and list only the working ones, with their real DirectShow device names on Windows (via `pygrabber`, falling back to "Camera N").
-- Small live preview of the selected camera in Settings, a "Rescan cameras" button, and a rescan whenever Settings opens.
-- If the saved camera is gone the game switches to the first working one and shows a short message. A camera is recognised by name even when its number changed.
+- Framing guide on the camera preview and on the calibration screen: two hand zones, "Move back" when a hand touches the edge or is too close, "Good position" when both hands are fully visible.
 - Press C to switch the webcam preview between medium (a third of the window), large and small (saved).
-
-- Realistic engine sound from real recorded loops (idle, low, mid, high; CC0, credited in the README and `assets/sounds/CREDITS.md`), crossfaded and pitch-shifted by the revs. A five-gear model makes the revs rise, drop slightly at every shift and rise again.
-- A soft low-pass filter and a volume curve keep high speed from sounding harsh; the master volume is capped.
-- Settings > Sound: volume slider and sound on/off (saved).
-- Tyre noise only on hard braking at speed (a brake tap stays silent), light wind and road noise that grows with speed, and a short whoosh when a car passes.
-
-- Brake sounds: light braking is almost silent (a faint hiss while the revs drop); only hard braking at high speed makes a tyre squeal, from a real recording (CC BY 3.0, credited), that builds up gradually and fades out smoothly.
+- Settings screen in the menu with camera, resolution, "Check the picture", volume and sound on/off (all saved).
+- Camera detection: only the cameras that really open (indices 0 to 9) are listed, found in a background thread so the menu never freezes. On Windows they show their real DirectShow device names (via `pygrabber`), otherwise "Camera N".
+- Small live preview of the selected camera in Settings and a "Rescan cameras" button (Settings also rescans when it opens).
+- If the saved camera is gone the game switches to the first working one and shows a short message. A camera is recognised by name even when its number changed.
+- Realistic engine sound from real recorded loops (idle, low, mid, high; CC0), crossfaded and pitch-shifted by the revs. A five-gear model makes the revs rise, drop slightly at every shift and rise again. A soft low-pass filter and a volume curve keep high speed from sounding harsh, and the master volume is capped.
+- Brake sounds: light braking is almost silent (a faint hiss while the revs drop). Only hard braking at high speed makes a tyre squeal, from a real recording (CC BY 3.0), that builds up gradually and fades out smoothly.
 - Steering is silent. Only a sharp turn at high speed adds a barely audible tyre scrub.
+- Light wind and road noise that grows with speed, and a short whoosh when a car passes.
+- Sound credits in the README and in `assets/sounds/CREDITS.md`.
 
 ### Changed
-- README: clean two-column screenshots section (gameplay first, new Settings screenshot) and no placeholder text. The evaluation results table appears once results exist.
 - The webcam preview keeps the camera's true aspect ratio instead of being squeezed to 4:3, in the game, on the calibration screen and in the gamepad preview window.
 - The debug overlay (F3) shows the real camera resolution.
-- The synthesized engine tone and the synthesized tyre screech are removed. Sounds now fade out instead of cutting off when you mute or stop, and the passing-car whoosh is quieter.
+- The synthesized engine tone and the synthesized tyre screech are removed. Sounds fade out instead of cutting off when you mute or stop.
+- README: clean two-column screenshots section (gameplay first) and no placeholder text. The evaluation results table appears once results exist.
 
 ### Fixed
 - Sounds played in the wrong format: `pygame.init()` opened the audio mixer as 44.1 kHz stereo, but the game's mono 22.05 kHz sounds were played as if they were stereo, so they came out several times too fast and high. The game now opens the mixer in the format its sounds are made for.
@@ -78,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release workflow that publishes a Windows build on version tags.
 - Issue and pull request templates.
 
-[Unreleased]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MalekBR1506/Virtual-Steering-System/releases/tag/v1.0.0

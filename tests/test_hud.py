@@ -6,7 +6,7 @@ import pygame  # noqa: E402
 
 from game import settings as s  # noqa: E402
 from game.game import Game  # noqa: E402
-from game.hud import Hud, draw_wheel  # noqa: E402
+from game.hud import THROTTLE_BAR, Hud, draw_wheel, throttle_levels  # noqa: E402
 from game.theme import Fonts  # noqa: E402
 
 
@@ -55,3 +55,31 @@ def test_wheel_is_drawn_at_its_center_and_rotates():
     surface.fill((0, 0, 0))
     draw_wheel(surface, (100, 100), 40, 45)
     assert pygame.image.tostring(surface, "RGB") != straight
+
+
+def test_throttle_bar_follows_the_pedal_and_marks_hold_speed():
+    game = Game()
+    game.speed = game.max_speed * 0.5
+    game.pedal, game.throttle = 0.8, 0.6
+    pedal, hold, braking = throttle_levels(game)
+    assert pedal == 0.8 and 0 < hold < pedal and not braking
+    game.throttle = -1.0
+    assert throttle_levels(game)[2] is True
+
+
+def test_hold_marker_rises_with_speed():
+    game = Game()
+    game.speed = game.max_speed * 0.2
+    low = throttle_levels(game)[1]
+    game.speed = game.max_speed * 0.9
+    assert throttle_levels(game)[1] > low
+
+
+def test_throttle_bar_is_drawn_inside_the_hud_bar():
+    surface = make_surface()
+    hud = Hud(Fonts())
+    game = Game()
+    game.speed, game.pedal = game.max_speed * 0.5, 1.0
+    hud.draw(surface, game, 0, "DRIVE", True)
+    assert surface.get_at((THROTTLE_BAR.centerx, THROTTLE_BAR.bottom - 4))[:3] != (14, 16, 24)
+    assert THROTTLE_BAR.bottom <= s.HEIGHT

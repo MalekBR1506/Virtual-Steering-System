@@ -5,6 +5,7 @@ import pygame
 
 from game import settings as s
 from game import theme
+from game.performance import LEVELS
 from tracking.webcam import RESOLUTIONS
 
 BACK = "back"
@@ -37,7 +38,8 @@ class Row:
 
 class SettingsScreen:
     def __init__(self, fonts, backdrop, camera_index=0, resolution="auto", on_change=None,
-                 sounds=None, camera_name="", scanner=None, preview=None):
+                 sounds=None, camera_name="", scanner=None, preview=None,
+                 performance="High"):
         self.fonts = fonts
         self.sounds = sounds
         self.backdrop = backdrop
@@ -48,6 +50,7 @@ class SettingsScreen:
         self.cameras = []             # the cameras that opened in the last scan
         self.message = ""             # e.g. that the saved camera is gone
         self.resolution = resolution
+        self.performance = performance
         self.on_change = on_change or (lambda: None)
         self.index = 0
         self.dragging = None
@@ -56,6 +59,8 @@ class SettingsScreen:
             Row("Resolution", text=self._resolution_text, set=self._set_resolution),
             Row("Rescan cameras", kind="button"),
             Row("Check the picture", kind="button"),
+            Row("Performance", text=lambda: self.performance, set=self._set_performance,
+                section="Performance"),
         ]
         if sounds is not None:
             self.rows += [
@@ -129,6 +134,12 @@ class SettingsScreen:
             if label.lower() == self.resolution.lower():
                 return label
         return "Auto"
+
+    def _set_performance(self, delta):
+        names = [level.name for level in LEVELS]
+        self.performance = names[(names.index(self.performance) + delta) % len(names)]
+        self.on_change()
+        self.show_preview()
 
     def _set_resolution(self, delta):
         labels = [label.lower() for label, _ in RESOLUTIONS]
@@ -284,8 +295,8 @@ class SettingsScreen:
             theme.draw_text(surface, f.body, self.message, theme.WARN, (c, s.HEIGHT - 84),
                             "center")
         theme.draw_text(surface, f.small,
-                        "Changes apply the next time the camera starts. If the picture is cropped "
-                        "or dark, try another camera or resolution.",
+                        "If the picture is cropped or dark, try another camera or resolution. "
+                        "Lower performance levels use less CPU.",
                         theme.TEXT_DIM, (c, s.HEIGHT - 58), "center")
         theme.draw_text(surface, f.small, "Up / Down: move     Left / Right: change     Esc: back",
                         theme.TEXT_DIM, (c, s.HEIGHT - 34), "center")

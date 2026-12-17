@@ -22,6 +22,7 @@ PLAYER_Z = 1000.0         # distance from the camera to the player's car
 FOCAL = 0.34 * PLAYER_Z   # puts the road edge 340 px from the centre at the player
 HORIZON = 250             # screen y of the horizon
 DRAW_SEGMENTS = 110
+SCENERY = ("bush", "rock", "sign", "board")   # dropped on the Low performance level
 Z_PER_PIXEL = 8.0         # world units per pixel of game distance
 CAM_FOLLOW = 0.75         # how much the camera follows the car sideways
 NEAR_Z = 300.0
@@ -188,6 +189,13 @@ class Road3D:
         self.bg = 0.0
         self._last_dist = None
         self.curve_here = 0.0
+        self.draw_segments = DRAW_SEGMENTS
+        self.scenery = True
+
+    def set_detail(self, segments, scenery):
+        """How far ahead to draw, and whether to draw the small roadside objects."""
+        self.draw_segments = min(DRAW_SEGMENTS, segments)
+        self.scenery = scenery
 
     # --- background ----------------------------------------------------------
 
@@ -269,7 +277,7 @@ class Road3D:
         dx = -base_seg.curve * percent
         top = self.height
         visible = []
-        for n in range(DRAW_SEGMENTS):
+        for n in range(self.draw_segments):
             seg = self.segments[(base + n) % n_seg]
             z1 = n * SEG_LEN - cam_off
             z2 = z1 + SEG_LEN
@@ -298,13 +306,13 @@ class Road3D:
         things.sort(key=lambda t: -t[0])
         for z, n, kind, sx, sy, scale, extra in things:
             clip_y = info[n][6] if n < len(info) else self.height
-            fog = round(min(0.9, (z / (DRAW_SEGMENTS * SEG_LEN)) ** 2 * 1.1), 2)
+            fog = round(min(0.9, (z / (self.draw_segments * SEG_LEN)) ** 2 * 1.1), 2)
             surface.set_clip(pygame.Rect(0, 0, self.width, max(0, min(self.height, int(clip_y)))))
             self._paint_thing(surface, kind, sx, sy, scale, extra, fog)
         surface.set_clip(old_clip)
 
     def _paint_segment(self, surface, seg, n, x1, y1, w1, x2, y2, w2):
-        fog = min(0.92, (n / DRAW_SEGMENTS) ** 2 * 1.15)
+        fog = min(0.92, (n / self.draw_segments) ** 2 * 1.15)
         light = (seg.index // 3) % 2 == 0
 
         def col(color):
@@ -354,14 +362,16 @@ class Road3D:
             sx, sy, scale = self.project(rc, yrel, rel_z)
             things.append((rel_z, n, kind, sx, sy, scale, extra))
 
-        for n in range(DRAW_SEGMENTS):
+        for n in range(self.draw_segments):
             seg = self.segments[(base + n) % len(self.segments)]
             for kind, offset, variant in seg.sprites:
+                if not self.scenery and kind in SCENERY:
+                    continue
                 rel = n * SEG_LEN - cam_off + 1.0
                 add(rel, offset * ROAD_HALF, kind, (variant, seg.index))
         for v in game.traffic:
             rel = (v.dist * Z_PER_PIXEL - cam_z) % self.length
-            if rel < DRAW_SEGMENTS * SEG_LEN:
+            if rel < self.draw_segments * SEG_LEN:
                 nx = (v.x - s.WIDTH / 2) / half_road
                 add(rel, nx * ROAD_HALF, "car", (v.color, False))
         braking = is_braking(getattr(game, "throttle", 0))

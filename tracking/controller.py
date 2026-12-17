@@ -17,7 +17,7 @@ import cv2
 from steering.angle import palm_center
 from steering.controls import ControlMapper, Controls
 from tracking import framing
-from tracking.hand_tracker import HandTracker, draw_hands
+from tracking.hand_tracker import INFERENCE_WIDTH, HandTracker, draw_hands, shrink
 from tracking.overlay import draw_wheel
 from tracking.pipeline import Average, Frame, LatestFrame, RateMeter, Stats
 from tracking.webcam import Webcam
@@ -49,6 +49,7 @@ class HandController:
         self.mapper = ControlMapper()
         self.error = None  # set if the camera or the model could not be started
         self.large_preview = False  # a bigger picture for the calibration screen
+        self.infer_width = INFERENCE_WIDTH   # width of the frame handed to MediaPipe
         self.tracking = True        # False: only show the picture, skip hand tracking
         self._opened = threading.Event()   # set once the camera has opened (or failed to)
         self.slot = LatestFrame()
@@ -163,7 +164,8 @@ class HandController:
                 if not self.tracking:
                     self._publish_picture(frame, began)
                     continue
-                hands = tracker.detect(frame.image, (frame.captured_at - start) * 1000)
+                hands = tracker.detect(shrink(frame.image, self.infer_width),
+                                       (frame.captured_at - start) * 1000)
                 controls = self.mapper.update(hands)
                 h, w = frame.image.shape[:2]
                 current = framing.assess(hands, w / h)

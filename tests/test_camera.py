@@ -145,7 +145,7 @@ def test_tracking_gets_the_full_frame_and_the_preview_keeps_the_aspect_ratio():
         time.sleep(0.01)
     preview = controller.get()[1]
     controller.stop()
-    assert tracker.shapes and set(tracker.shapes) == {(1080, 1920, 3)}   # full frame
+    assert tracker.shapes and set(tracker.shapes) == {(360, 640, 3)}     # shrunk for MediaPipe
     assert preview.shape == (270, 480, 3)                                # 16:9 stays 16:9
     assert controller.camera_size == (1920, 1080)
 

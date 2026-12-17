@@ -7,14 +7,11 @@ Run from the project root:
 """
 import argparse
 import os
-import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-import cv2  # noqa: E402
-import numpy as np  # noqa: E402
+import cv2
+import numpy as np
 
 
 def summary(samples):
@@ -24,7 +21,7 @@ def summary(samples):
 
 def bench_inference(sizes=((1920, 1080), (1280, 720), (640, 360)), frames=120):
     """Time HandTracker.detect on a blank picture (the no-hand case, which is the slow one)."""
-    from tracking.hand_tracker import HandTracker
+    from virtual_steering.tracking.hand_tracker import HandTracker
     tracker = HandTracker()
     stamp = [0]
     rng = np.random.default_rng(1)
@@ -52,7 +49,7 @@ def bench_render(frames=300):
     """Time one game frame (update + draw) in a keyboard race at 70% speed."""
     os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
     os.environ["VSS_SAVE_DIR"] = str(Path(os.environ.get("TEMP", ".")) / "vss_benchmark")
-    from game import app as app_module
+    from virtual_steering.game import app as app_module
     app = app_module.App(keyboard=True)
     for _ in range(190):
         app.update(1 / 60)
@@ -74,7 +71,7 @@ def bench_render(frames=300):
 
 def bench_camera(seconds):
     """Run the real capture + tracking pipeline and print the F3 metrics once a second."""
-    from tracking.controller import HandController
+    from virtual_steering.tracking.controller import HandController
     controller = HandController(0)
     controller.start()
     rows = []

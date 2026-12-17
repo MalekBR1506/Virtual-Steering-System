@@ -5,10 +5,10 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame  # noqa: E402
 
-from game import app as app_module  # noqa: E402
-from game.countdown import GO_SECONDS, STEP_SECONDS, Countdown  # noqa: E402
-from game.sound import Sounds  # noqa: E402
-from game.theme import Fonts  # noqa: E402
+from virtual_steering.game import app as app_module  # noqa: E402
+from virtual_steering.game.countdown import GO_SECONDS, STEP_SECONDS, Countdown  # noqa: E402
+from virtual_steering.game.sound import Sounds  # noqa: E402
+from virtual_steering.game.theme import Fonts  # noqa: E402
 
 
 def run(countdown, seconds, step=0.05):

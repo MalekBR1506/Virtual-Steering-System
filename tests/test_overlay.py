@@ -1,6 +1,6 @@
 import numpy as np
 
-from tracking.overlay import draw_wheel
+from virtual_steering.tracking.overlay import draw_wheel
 
 
 def blank():

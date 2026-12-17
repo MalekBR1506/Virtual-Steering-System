@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Realistic acceleration: 0 to top speed in about 6 to 8 seconds with a curve that is strong at low speed and eases off near the top, a hold-speed pedal position that rises with speed, and natural engine braking when the throttle is low.
 
 ### Changed
+- Project layout: the code lives in src/virtual_steering (tracking, steering, game, gamepad) with a single pyproject.toml. Start the game with `virtual-steering` or `python -m virtual_steering`; developer scripts moved to tools/. The hand landmarker model is downloaded to ~/.virtual-steering-system/models/.
 - Rendering: rendered text, panels and steering wheel pictures and fog colours are cached between frames, about 20% less time per frame (6 ms to 4.6 ms in the benchmark).
 - The camera is opened at 1280x720 at most (1080p only added delay and cost frame rate), asked for 30 FPS and a one-frame buffer. MediaPipe gets a frame 640 px wide while the preview keeps the full picture.
 - The camera and hand tracker are opened once in the background at startup and shared by the menu, calibration, settings preview, race and gamepad mode. Changing screens no longer closes and reopens the camera, so Start, Recalibrate and Settings open instantly.

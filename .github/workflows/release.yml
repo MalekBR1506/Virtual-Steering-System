@@ -21,11 +21,9 @@ jobs:
         # vgamepad would otherwise open the (interactive) ViGEmBus driver installer
         env:
           VGAMEPAD_SKIP_VIGEMBUS_INSTALL: "true"
-        run: pip install -r requirements.txt pyinstaller
+        run: pip install -e ".[dev]" pyinstaller
       - name: Run tests
         run: pytest
-      - name: Download the MediaPipe model
-        run: python -c "from tracking.model import ensure_model; ensure_model()"
       - name: Build executable
         run: pyinstaller VirtualSteeringSystem.spec --noconfirm
       - name: Zip build

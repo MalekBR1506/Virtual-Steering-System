@@ -6,10 +6,10 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame  # noqa: E402
 
-from game import app as app_module  # noqa: E402
-from game import difficulty as modes  # noqa: E402
-from game import storage  # noqa: E402
-from game.game import Game  # noqa: E402
+from virtual_steering.game import app as app_module  # noqa: E402
+from virtual_steering.game import difficulty as modes  # noqa: E402
+from virtual_steering.game import storage  # noqa: E402
+from virtual_steering.game.game import Game  # noqa: E402
 
 
 def key(code):

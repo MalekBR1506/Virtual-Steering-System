@@ -1,6 +1,6 @@
 import pytest
 
-from steering.wheel import point_on_circle, wheel_geometry
+from virtual_steering.steering.wheel import point_on_circle, wheel_geometry
 
 
 def approx(point, x, y):

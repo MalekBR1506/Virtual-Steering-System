@@ -2,9 +2,9 @@ import random
 
 import pygame
 
-from game import settings as s
-from game.game import Game
-from game.road3d import SEG_LEN, Road3D, build_track, draw_car_rear, mix
+from virtual_steering.game import settings as s
+from virtual_steering.game.game import Game
+from virtual_steering.game.road3d import SEG_LEN, Road3D, build_track, draw_car_rear, mix
 
 
 def test_track_loops_back_to_ground_level():

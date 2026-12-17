@@ -15,7 +15,7 @@ def isolated_save_dir(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def no_real_cameras(monkeypatch):
     """Tests never probe real cameras: by default the PC has none."""
-    from tracking import cameras
+    from virtual_steering.tracking import cameras
     monkeypatch.setattr(cameras, "opens", lambda index, backend=None: False)
     monkeypatch.setattr(cameras, "device_names", lambda: [])
 
@@ -27,7 +27,7 @@ class IdleController:
     camera_index = 0
 
     def __init__(self):
-        from steering.controls import Controls
+        from virtual_steering.steering.controls import Controls
         self.controls = Controls()
         self.tracking = True
         self.large_preview = False
@@ -41,14 +41,14 @@ class IdleController:
         return None
 
     def get_framing(self):
-        from tracking import framing
+        from virtual_steering.tracking import framing
         return framing.Framing(framing.NO_HANDS)
 
     def set_calibration(self, calibration):
         pass
 
     def stats(self):
-        from tracking.pipeline import Stats
+        from virtual_steering.tracking.pipeline import Stats
         return Stats()
 
     def wait_opened(self, timeout=5.0):
@@ -61,5 +61,5 @@ class IdleController:
 @pytest.fixture(autouse=True)
 def no_real_camera_in_the_app(monkeypatch):
     """The app opens its shared camera at startup: tests give it one that is only a stand-in."""
-    from game import app as app_module
+    from virtual_steering.game import app as app_module
     monkeypatch.setattr(app_module, "start_hand_controller", IdleController)

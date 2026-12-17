@@ -1,5 +1,5 @@
-from steering.controls import ControlMapper
-from tracking.hand_tracker import Hands
+from virtual_steering.steering.controls import ControlMapper
+from virtual_steering.tracking.hand_tracker import Hands
 
 TIPS = (8, 12, 16, 20)
 PIPS = (6, 10, 14, 18)

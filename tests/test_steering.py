@@ -1,6 +1,6 @@
 import pytest
 
-from steering.angle import (
+from virtual_steering.steering.angle import (
     Smoother,
     SteeringController,
     apply_dead_zone,

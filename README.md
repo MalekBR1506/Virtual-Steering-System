@@ -34,7 +34,7 @@ Steer a car in a pseudo-3D arcade racing game by holding your hands up to the we
 - Realistic traffic: every car has its own speed, so braking lets them pull away and speeding up catches them
 - Start screen, illustrated How to play, 3-2-1-GO countdown with sound, pause, restart and game over menus
 - HUD with speed, score, distance, steering angle, gesture (DRIVE / BRAKE / NO HANDS) and a best score saved on your computer
-- Wide camera view: the webcam opens at its widest native mode (1920x1080, 1280x720, then 640x480) and the whole picture goes to MediaPipe, never cropped
+- Wide camera view: the webcam opens at 1280x720 (or 640x480 if that is all it has) and the whole picture goes to the tracker, never cropped
 - Framing guide on the preview: two hand zones, "Move back" when a hand touches the edge or is too close, "Good position" when both hands are fully visible
 - Camera settings: finds the cameras that really work (scanned in the background), shows their real Windows names (e.g. "Integrated Webcam", "OBS Virtual Camera") with a small live preview, a Rescan button, and falls back to the first working camera if the saved one is gone
 - Settings screen also has resolution, volume and sound on/off (saved)

@@ -8,6 +8,7 @@ track and do not affect the physics.
 """
 import math
 import random
+from functools import lru_cache
 
 import pygame
 
@@ -114,8 +115,9 @@ def _decorate(segments, rng):
             seg.sprites.append(("board", rng.choice([-2.0, 2.0]), rng.random()))
 
 
+@lru_cache(maxsize=16384)
 def mix(color, other, amount):
-    """Blend `color` toward `other` (amount 0..1)."""
+    """Blend `color` toward `other` (amount 0..1). Cached, as the same blends repeat."""
     return (int(color[0] + (other[0] - color[0]) * amount),
             int(color[1] + (other[1] - color[1]) * amount),
             int(color[2] + (other[2] - color[2]) * amount))
@@ -296,7 +298,7 @@ class Road3D:
         things.sort(key=lambda t: -t[0])
         for z, n, kind, sx, sy, scale, extra in things:
             clip_y = info[n][6] if n < len(info) else self.height
-            fog = min(0.9, (z / (DRAW_SEGMENTS * SEG_LEN)) ** 2 * 1.1)
+            fog = round(min(0.9, (z / (DRAW_SEGMENTS * SEG_LEN)) ** 2 * 1.1), 2)
             surface.set_clip(pygame.Rect(0, 0, self.width, max(0, min(self.height, int(clip_y)))))
             self._paint_thing(surface, kind, sx, sy, scale, extra, fog)
         surface.set_clip(old_clip)

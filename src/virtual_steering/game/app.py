@@ -1,9 +1,14 @@
 """The application: menu, how to play and the game, wired together."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pygame
 
 from virtual_steering.game import difficulty as modes
 from virtual_steering.game import performance as levels
-from virtual_steering.game import screens, storage, theme
+from virtual_steering.game import screens, settings_screen, storage, theme
 from virtual_steering.game import settings as s
 from virtual_steering.game.audio import update_audio
 from virtual_steering.game.camera_control import CameraControl
@@ -14,33 +19,54 @@ from virtual_steering.game.hud import Hud
 from virtual_steering.game.overlays import PANEL, draw_dialog, draw_game_over, draw_message
 from virtual_steering.game.player_input import PlayerInput
 from virtual_steering.game.preview import PREVIEW_WIDTHS, draw_preview, draw_status, idle_framing
-from virtual_steering.game import settings_screen
 from virtual_steering.game.settings_screen import SettingsScreen
-from virtual_steering.tracking.cameras import scan
 from virtual_steering.game.sound import Sounds
 from virtual_steering.game.states import (  # noqa: F401
-    CALIBRATE, COUNTDOWN, GAMEPAD, HOWTO, MENU, OVER, PAUSE, PAUSED, PLAY, RACE_STATES, RESTART,
-    RESUME, SETTINGS, TO_MENU)
+    CALIBRATE,
+    COUNTDOWN,
+    GAMEPAD,
+    HOWTO,
+    MENU,
+    OVER,
+    PAUSE,
+    PAUSED,
+    PLAY,
+    RACE_STATES,
+    RESTART,
+    RESUME,
+    SETTINGS,
+    TO_MENU,
+)
 from virtual_steering.game.theme import Fonts
 from virtual_steering.game.ui import Button, Menu, SoundButton
 from virtual_steering.steering.calibration import Calibrator
+from virtual_steering.tracking.cameras import scan
 from virtual_steering.tracking.webcam import parse_resolution
 
+if TYPE_CHECKING:
+    from virtual_steering.datatypes import Frame
+    from virtual_steering.gamepad.output import GamepadOutput
+    from virtual_steering.gamepad.preview import PreviewWindow
+    from virtual_steering.runtime.hand_controller import HandController
 
-def create_gamepad():
+
+def create_gamepad() -> GamepadOutput:
     """A virtual Xbox 360 controller (raises GamepadUnavailable if that is not possible)."""
     from virtual_steering.gamepad.output import GamepadOutput
+
     return GamepadOutput()
 
 
-def open_gamepad_preview():
+def open_gamepad_preview() -> PreviewWindow:
     from virtual_steering.gamepad.preview import PreviewWindow
+
     return PreviewWindow()
 
 
-def start_hand_controller():
+def start_hand_controller() -> HandController:
     """Start webcam tracking in the background (the window opens right away)."""
     from virtual_steering.runtime.hand_controller import HandController
+
     index, resolution = storage.load_camera()
     level = levels.by_name(storage.load_performance())
     controller = HandController(index, parse_resolution(resolution) or level.camera)
@@ -50,7 +76,7 @@ def start_hand_controller():
 
 
 class App:
-    def __init__(self, keyboard=False):
+    def __init__(self, keyboard: bool = False) -> None:
         pygame.init()
         self.screen = pygame.display.set_mode((s.WIDTH, s.HEIGHT))
         pygame.display.set_caption("Virtual Steering System")
@@ -67,12 +93,15 @@ class App:
             "menu": SoundButton((s.WIDTH - 56, 14, 42, 42)),
             "game": SoundButton((s.WIDTH - 50, 254, 40, 40)),
         }
-        self.toast, self.toast_time = "", 0.0
+        self.toast = ""
+        self.toast_time = 0.0
         self.debug = DebugOverlay(self.fonts)
-        self.controller = None
+        self.controller: HandController | None = None
         self.notice = ""
         self.running = True
-        self.preview, self.angle, self.gesture = None, 0.0, "KEYS"
+        self.preview: Frame | None = None
+        self.angle = 0.0
+        self.gesture = "KEYS"
 
         backdrop = screens.Backdrop()
         self.menu = screens.MenuScreen(self.fonts, backdrop)
@@ -87,31 +116,48 @@ class App:
         self.cameras = CameraControl(
             start_controller=lambda: start_hand_controller(),
             scan=lambda skip: scan(skip=skip),
-            key=lambda: (storage.load_camera(), self.performance.name))
+            key=lambda: (storage.load_camera(), self.performance.name),
+        )
         self.camera = self.cameras.service
         self.scanner = self.cameras.scanner
         self.camera_preview = self.cameras.preview
         self.settings_screen = SettingsScreen(
-            self.fonts, backdrop, camera_index, resolution, on_change=self.save_settings,
-            sounds=self.sounds, camera_name=storage.load_camera_name(), scanner=self.scanner,
-            preview=self.camera_preview, performance=self.performance.name)
+            self.fonts,
+            backdrop,
+            camera_index,
+            resolution,
+            on_change=self.save_settings,
+            sounds=self.sounds,
+            camera_name=storage.load_camera_name(),
+            scanner=self.scanner,
+            preview=self.camera_preview,
+            performance=self.performance.name,
+        )
         if not keyboard:
-            self.cameras.show_picture()      # open the camera once, in the background
+            self.cameras.show_picture()  # open the camera once, in the background
             self.scanner.start()
-        self.preview_mode = min(max(0, int(storage.load_data().get("preview_size", 0) or 0)),
-                                len(PREVIEW_WIDTHS) - 1)
-        self.gamepad = None
-        self.gamepad_window = None
+        self.preview_mode = min(
+            max(0, int(storage.load_data().get("preview_size", 0) or 0)), len(PREVIEW_WIDTHS) - 1
+        )
+        self.gamepad: GamepadOutput | None = None
+        self.gamepad_window: PreviewWindow | None = None
         self.gamepad_state = (0.0, 0.0, 0.0)
         self.calibrator = Calibrator()
         self.calibration = storage.load_calibration()
-        self.after_calibration = None   # what to do when calibration ends: "play" or "menu"
+        self.after_calibration: str | None = (
+            None  # what to do when calibration ends: "play" or "menu"
+        )
         self.cal_done_time = 0.0
         center = s.WIDTH // 2
-        self.pause_menu = Menu([("Resume", RESUME), ("Restart", RESTART),
-                                ("Back to menu", TO_MENU)], center, PANEL.y + 150, width=300)
-        self.over_menu = Menu([("Restart", RESTART), ("Back to menu", TO_MENU)],
-                              center, PANEL.y + 230, width=300)
+        self.pause_menu = Menu(
+            [("Resume", RESUME), ("Restart", RESTART), ("Back to menu", TO_MENU)],
+            center,
+            PANEL.y + 150,
+            width=300,
+        )
+        self.over_menu = Menu(
+            [("Restart", RESTART), ("Back to menu", TO_MENU)], center, PANEL.y + 230, width=300
+        )
         self.hud_buttons = [
             Button("Pause", PAUSE, (s.WIDTH - 250, 206, 115, 38)),
             Button("Restart", RESTART, (s.WIDTH - 125, 206, 115, 38)),
@@ -122,32 +168,32 @@ class App:
             self.start_game(webcam=False)
 
     @property
-    def state(self):
+    def state(self) -> str:
         return self._state
 
     @state.setter
-    def state(self, value):
+    def state(self, value: str) -> None:
         if getattr(self, "_state", None) not in (None, value):
-            self.fade = 1.0   # quick fade-in on every screen change
+            self.fade = 1.0  # quick fade-in on every screen change
         self._state = value
 
     # --- state changes -------------------------------------------------------
 
-    def rescan(self):
+    def rescan(self) -> None:
         self.cameras.rescan(self.settings_screen)
 
-    def check_scan(self):
+    def check_scan(self) -> None:
         """When a scan has finished: list the cameras and say so if the saved one is gone."""
         message = self.cameras.check_scan(self.settings_screen)
         if message and self.state == MENU:
             self.menu.show_message(message, 6.0, theme.WARN)
 
-    def apply_performance(self):
+    def apply_performance(self) -> None:
         """Give the road (game and menu background) the detail of the chosen level."""
         for road in (self.game.road, self.backdrop.road):
             road.set_detail(self.performance.road_segments, self.performance.scenery)
 
-    def save_settings(self):
+    def save_settings(self) -> None:
         screen = self.settings_screen
         if screen.performance != self.performance.name:
             self.performance = levels.by_name(screen.performance)
@@ -157,14 +203,14 @@ class App:
         storage.save_volume(self.sounds.volume)
         storage.save_muted(self.sounds.muted)
 
-    def cycle_preview(self):
+    def cycle_preview(self) -> None:
         """C: switch the webcam preview between medium, large and small."""
         self.preview_mode = (self.preview_mode + 1) % len(PREVIEW_WIDTHS)
         storage.update_data(preview_size=self.preview_mode)
         if self.controller:
             self.controller.preview_width = PREVIEW_WIDTHS[self.preview_mode]
 
-    def start_game(self, webcam):
+    def start_game(self, webcam: bool) -> None:
         self.release_controller()
         self.notice = ""
         if webcam:
@@ -172,7 +218,7 @@ class App:
         else:
             self.begin_race()
 
-    def start_calibration(self, then):
+    def start_calibration(self, then: str) -> None:
         """Start the camera and ask the user to hold their hands straight."""
         self.controller = self.cameras.use(True)
         self.controller.large_preview = True
@@ -184,7 +230,7 @@ class App:
         self.after_calibration = then
         self.state = CALIBRATE
 
-    def finish_calibration(self, use_new):
+    def finish_calibration(self, use_new: bool) -> None:
         """Leave the calibration screen, keeping the new (or the saved) calibration."""
         if use_new and self.calibrator.result:
             self.calibration = self.calibrator.result
@@ -202,9 +248,10 @@ class App:
                 self.controller.large_preview = False
             self.begin_race()
 
-    def begin_gamepad(self):
+    def begin_gamepad(self) -> None:
         """Plug in the virtual controller and open the small preview window."""
         from virtual_steering.gamepad.output import GamepadUnavailable
+
         try:
             self.gamepad = create_gamepad()
         except GamepadUnavailable as error:
@@ -215,7 +262,7 @@ class App:
         self.gamepad_state = (0.0, 0.0, 0.0)
         self.state = GAMEPAD
 
-    def stop_gamepad(self):
+    def stop_gamepad(self) -> None:
         if self.gamepad:
             self.gamepad.close()
             self.gamepad = None
@@ -223,12 +270,14 @@ class App:
             self.gamepad_window.close()
             self.gamepad_window = None
 
-    def update_gamepad(self, dt):
+    def update_gamepad(self, dt: float) -> None:
         self.gamepad_screen.update(dt)
         if self.controller and self.controller.error:
             error = self.controller.error
             self.to_menu()
             self.menu.show_message(error, 9.0, theme.BAD)
+            return
+        if self.controller is None or self.gamepad is None or self.gamepad_window is None:
             return
         controls, preview = self.controller.get()
         self.gamepad_state = self.gamepad.send(controls)
@@ -236,7 +285,7 @@ class App:
         if self.gamepad_window.closed:
             self.to_menu()
 
-    def update_calibration(self, dt):
+    def update_calibration(self, dt: float) -> None:
         if self.controller and self.controller.error:
             if self.after_calibration == "play":
                 self.notice = f"{self.controller.error} - keyboard mode"
@@ -255,14 +304,14 @@ class App:
         elif self.controller:
             self.calibrator.update(self.controller.get_hands(), dt)
 
-    def change_difficulty(self, step=1):
+    def change_difficulty(self, step: int = 1) -> None:
         """Move to the next (or previous) difficulty and remember it."""
         index = (modes.MODES.index(self.difficulty) + step) % len(modes.MODES)
         self.difficulty = modes.MODES[index]
         storage.save_difficulty(self.difficulty.name)
         self.menu.set_difficulty(self.difficulty.name)
 
-    def begin_race(self):
+    def begin_race(self) -> None:
         """Reset the game and run the 3, 2, 1, GO! countdown. The car cannot move until GO."""
         self.game.difficulty = self.difficulty
         self.game.reset()
@@ -272,28 +321,32 @@ class App:
         self.over_menu.index = 0
         self.state = COUNTDOWN
 
-    def release_controller(self):
+    def release_controller(self) -> None:
         """Stop using the camera for hand tracking; the camera itself keeps running."""
         if self.controller:
             self.controller.tracking = False
             self.controller = None
 
-    def to_menu(self):
+    def to_menu(self) -> None:
         self.stop_gamepad()
         self.release_controller()
         self.state = MENU
 
-    def pause(self):
+    def pause(self) -> None:
         if self.state in (COUNTDOWN, PLAY):
             self.resume_state = self.state
             self.pause_menu.index = 0
             self.state = PAUSED
 
-    def resume(self):
+    def resume(self) -> None:
         if self.state == PAUSED:
             self.state = self.resume_state
 
-    def do(self, action):
+    def _do_if(self, action: str | None) -> None:
+        if action is not None:
+            self.do(action)
+
+    def do(self, action: str) -> None:
         """Run an action from a button or menu."""
         if action == PAUSE:
             self.pause()
@@ -306,7 +359,7 @@ class App:
 
     # --- main loop -----------------------------------------------------------
 
-    def run(self):
+    def run(self) -> None:
         while self.running:
             dt = self.clock.tick(s.FPS) / 1000
             for event in pygame.event.get():
@@ -323,22 +376,20 @@ class App:
         self.sounds.stop_all()
         pygame.quit()
 
-    def toggle_sound(self):
+    def toggle_sound(self) -> None:
         muted = self.sounds.toggle_mute()
         storage.save_muted(muted)
         self.toast, self.toast_time = ("Sound off" if muted else "Sound on"), s.TOAST_SECONDS
 
-    def sound_button(self):
-        return self.sound_buttons["game" if self.state in RACE_STATES
-                                  else "menu"]
+    def sound_button(self) -> SoundButton:
+        return self.sound_buttons["game" if self.state in RACE_STATES else "menu"]
 
-    def handle_event(self, event):
+    def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
             self.debug.toggle()
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_m:
             self.toggle_sound()
-        elif (event.type == pygame.KEYDOWN and event.key == pygame.K_c
-              and self.state in RACE_STATES):
+        elif event.type == pygame.KEYDOWN and event.key == pygame.K_c and self.state in RACE_STATES:
             self.cycle_preview()
         elif self.state != GAMEPAD and self.sound_button().hit(event):
             self.toggle_sound()
@@ -369,18 +420,18 @@ class App:
             if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_p):
                 self.resume()
             else:
-                self.do(self.pause_menu.handle_event(event))
+                self._do_if(self.pause_menu.handle_event(event))
         elif self.state == OVER:
             if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
                 self.begin_race()
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 self.to_menu()
             else:
-                self.do(self.over_menu.handle_event(event))
+                self._do_if(self.over_menu.handle_event(event))
         else:
             self.handle_play_event(event)
 
-    def handle_menu_event(self, event):
+    def handle_menu_event(self, event: pygame.event.Event) -> None:
         action = self.menu.handle_event(event)
         if action == screens.START:
             self.start_game(webcam=True)
@@ -405,7 +456,7 @@ class App:
         elif action == screens.QUIT:
             self.running = False
 
-    def handle_play_event(self, event):
+    def handle_play_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_ESCAPE, pygame.K_p):
                 self.pause()
@@ -416,7 +467,7 @@ class App:
                 if button.rect.collidepoint(event.pos):
                     self.do(button.action)
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         self.fade = max(0.0, self.fade - dt / s.FADE_SECONDS)
         self.toast_time = max(0.0, self.toast_time - dt)
         self.update_audio(dt)
@@ -434,10 +485,10 @@ class App:
         else:
             self.update_game(dt)
 
-    def update_audio(self, dt=1 / 60):
+    def update_audio(self, dt: float = 1 / 60) -> None:
         update_audio(self.sounds, self.game, self.state, dt)
 
-    def read_controls(self, dt=1 / 60):
+    def read_controls(self, dt: float = 1 / 60) -> tuple[float, float, bool, bool]:
         """Return (steer, throttle, hands_lost, ready) from the webcam or the keyboard."""
         if self.controller and self.controller.error:
             self.notice = f"{self.controller.error} - keyboard mode"
@@ -446,7 +497,7 @@ class App:
         self.preview, self.angle, self.gesture = reading.preview, reading.angle, reading.gesture
         return reading.steer, reading.throttle, reading.hands_lost, reading.ready
 
-    def update_game(self, dt):
+    def update_game(self, dt: float) -> None:
         steer, throttle, lost, ready = self.read_controls(dt)
         mouse = pygame.mouse.get_pos()
         for button in self.hud_buttons:
@@ -469,7 +520,7 @@ class App:
             if self.game.state == GAME_OVER:
                 self.finish_race()
 
-    def finish_race(self):
+    def finish_race(self) -> None:
         self.state = OVER
         self.sounds.play("crash")
         if self.game.new_best:
@@ -477,7 +528,7 @@ class App:
 
     # --- drawing -------------------------------------------------------------
 
-    def draw(self):
+    def draw(self) -> None:
         if self.state == MENU:
             self.menu.draw(self.screen)
         elif self.state == HOWTO:
@@ -489,8 +540,13 @@ class App:
         elif self.state == CALIBRATE:
             preview = self.controller.get()[1] if self.controller else None
             current = self.controller.get_framing() if self.controller else idle_framing()
-            self.calibration_screen.draw(self.screen, self.calibrator, preview,
-                                         can_skip=self.calibration is not None, framing=current)
+            self.calibration_screen.draw(
+                self.screen,
+                self.calibrator,
+                preview,
+                can_skip=self.calibration is not None,
+                framing=current,
+            )
         else:
             self.draw_game()
         if self.state != GAMEPAD:
@@ -504,7 +560,7 @@ class App:
             veil.set_alpha(int(255 * self.fade * s.FADE_DARKNESS))
             self.screen.blit(veil, (0, 0))
 
-    def draw_game(self):
+    def draw_game(self) -> None:
         f = self.fonts
         self.game.draw(self.screen, f.medium, f.large)
         self.layout_hud(draw_preview(self.screen, self.preview))
@@ -524,7 +580,7 @@ class App:
         elif self.state == OVER:
             draw_game_over(self.screen, self.fonts, self.over_menu, self.game)
 
-    def layout_hud(self, preview_rect):
+    def layout_hud(self, preview_rect: pygame.Rect | None) -> None:
         """Place the framing status, the buttons and the sound icon under the camera picture."""
         bottom = preview_rect.bottom if preview_rect else 190
         y = bottom + 8

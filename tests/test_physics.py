@@ -27,10 +27,11 @@ def time_to(target, throttle=1.0, dt=1 / 60):
 
 # --- the acceleration curve -------------------------------------------------------------------
 
+
 def test_full_throttle_gets_to_top_speed_in_six_to_eight_seconds():
     assert 5.0 < time_to(0.95) < 7.0
     assert 6.0 < time_to(0.98) < 8.5
-    assert simulate(1.0, 30) == pytest.approx(1.0, abs=0.001)       # and never beyond
+    assert simulate(1.0, 30) == pytest.approx(1.0, abs=0.001)  # and never beyond
 
 
 def test_acceleration_is_strong_at_low_speed_and_fades_near_the_top():
@@ -56,6 +57,7 @@ def test_half_throttle_is_slower_than_full_but_still_gets_going():
 
 
 # --- engine braking and holding ------------------------------------------------------------------
+
 
 def test_coasting_slows_down_naturally_and_more_at_high_speed():
     assert physics.engine_braking(0.0) == 0.0
@@ -87,12 +89,13 @@ def test_pedal_follows_the_throttle_and_stays_in_range():
         assert physics.pedal_for(0.0, speed) == pytest.approx(hold)
         assert physics.pedal_for(1.0, speed) == pytest.approx(1.0)
         values = [physics.pedal_for(t / 10, speed) for t in range(-4, 11)]
-        assert values == sorted(values)                       # lower hands, lower pedal
+        assert values == sorted(values)  # lower hands, lower pedal
         assert all(0.0 <= v <= 1.0 for v in values)
         assert physics.pedal_for(-LIFT_MAX, speed) == pytest.approx(0.0, abs=1e-9)
 
 
 # --- in the game ----------------------------------------------------------------------------
+
 
 def run(throttle, seconds, speed=0.0, hands_lost=False):
     game = Game(difficulty=Difficulty("Flat", s.MAX_SPEED, 9, 1.0, 1.0))
@@ -130,6 +133,7 @@ def test_the_game_reports_the_pedal_and_the_speed_ratio():
 
 
 # --- the engine sound follows the pedal, not only the speed -------------------------------
+
 
 def settle(pedal, speed, seconds=2.0):
     car = Drivetrain()

@@ -6,6 +6,7 @@ For every gesture and take it shows what to do, waits for SPACE, counts down
 3-2-1 and records 10 seconds into tools/eval/data/<gesture>/. Press Q to stop.
 The picture is mirrored, like in the game.
 """
+
 import sys
 import time
 from pathlib import Path

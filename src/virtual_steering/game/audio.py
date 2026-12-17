@@ -1,9 +1,18 @@
 """Which sounds play on which screen."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from virtual_steering.game.states import COUNTDOWN, MUSIC_STATES, PLAY
 from virtual_steering.steering.throttle import is_braking
 
+if TYPE_CHECKING:
+    from virtual_steering.game.game import Game
+    from virtual_steering.game.sound import Sounds
 
-def update_audio(sounds, game, state, dt):
+
+def update_audio(sounds: Sounds, game: Game, state: str, dt: float) -> None:
     """Music in the menus; engine, tyres, wind and passing cars while driving."""
     sounds.set_music(state in MUSIC_STATES)
     if state not in (COUNTDOWN, PLAY):

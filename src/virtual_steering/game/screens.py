@@ -1,5 +1,9 @@
 """Start menu and How to play screens."""
+
+from __future__ import annotations
+
 import math
+from typing import TYPE_CHECKING
 
 import pygame
 
@@ -11,6 +15,12 @@ from virtual_steering.game.hud import draw_wheel
 from virtual_steering.game.preview import draw_status
 from virtual_steering.game.road3d import Road3D
 from virtual_steering.game.ui import Button, Menu
+
+if TYPE_CHECKING:
+    from virtual_steering.datatypes import Color, Frame
+    from virtual_steering.game.theme import Fonts
+    from virtual_steering.steering.calibration import Calibrator
+    from virtual_steering.tracking.framing import Framing
 
 # Actions returned by the screens.
 START = "start"
@@ -29,7 +39,7 @@ SKIP = "skip"
 class Backdrop:
     """The 3D road with a few cars drifting along, shown behind the menus."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.road = Road3D(height=s.HEIGHT)
         self.dist = 0.0
         self.speed = 330.0
@@ -43,7 +53,7 @@ class Backdrop:
         ]
         self.time = 0.0
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         self.time += dt
         self.dist += self.speed * dt
         self.steer = math.sin(self.time * 0.35) * 0.5
@@ -53,7 +63,7 @@ class Backdrop:
             if v.dist < self.dist - 150:
                 v.dist = self.dist + 1700
 
-    def draw(self, surface, darkness=150):
+    def draw(self, surface: pygame.Surface, darkness: int = 150) -> None:
         self.road.draw(surface, self)
         shade = pygame.Surface((s.WIDTH, s.HEIGHT), pygame.SRCALPHA)
         shade.fill((8, 10, 18, darkness))
@@ -61,20 +71,30 @@ class Backdrop:
 
 
 class MenuScreen:
-    def __init__(self, fonts, backdrop):
+    def __init__(self, fonts: Fonts, backdrop: Backdrop) -> None:
         self.fonts = fonts
         self.backdrop = backdrop
         self.menu = Menu(
-            [("Start", START), ("Difficulty", DIFFICULTY), ("How to play", HOWTO),
-             ("Recalibrate", RECALIBRATE), ("Control a PC game", GAMEPAD),
-             ("Settings", SETTINGS), ("Keyboard mode", KEYBOARD), ("Quit", QUIT)],
-            center_x=s.WIDTH // 2, top=300, height=38, gap=6,
+            [
+                ("Start", START),
+                ("Difficulty", DIFFICULTY),
+                ("How to play", HOWTO),
+                ("Recalibrate", RECALIBRATE),
+                ("Control a PC game", GAMEPAD),
+                ("Settings", SETTINGS),
+                ("Keyboard mode", KEYBOARD),
+                ("Quit", QUIT),
+            ],
+            center_x=s.WIDTH // 2,
+            top=300,
+            height=38,
+            gap=6,
         )
-        self.message = ""      # short note shown under the menu, e.g. "Calibration saved"
+        self.message = ""  # short note shown under the menu, e.g. "Calibration saved"
         self.message_time = 0.0
         self.message_color = theme.GOOD
 
-    def handle_event(self, event):
+    def handle_event(self, event: pygame.event.Event) -> str | None:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             return QUIT
         if event.type == pygame.KEYDOWN and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
@@ -83,36 +103,50 @@ class MenuScreen:
             return None
         return self.menu.handle_event(event)
 
-    def set_difficulty(self, name):
+    def set_difficulty(self, name: str) -> None:
         """Show the chosen difficulty on its menu button."""
         for button in self.menu.buttons:
             if button.action == DIFFICULTY:
                 button.label = f"Difficulty: {name}"
 
-    def show_message(self, text, seconds=4.0, color=theme.GOOD):
+    def show_message(self, text: str, seconds: float = 4.0, color: Color = theme.GOOD) -> None:
         self.message, self.message_time, self.message_color = text, seconds, color
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         self.backdrop.update(dt)
         self.menu.update(dt)
         self.message_time = max(0.0, self.message_time - dt)
 
-    def draw(self, surface):
+    def draw(self, surface: pygame.Surface) -> None:
         f = self.fonts
         self.backdrop.draw(surface)
         bob = math.sin(self.backdrop.time * 2) * 4
         wheel_center = (s.WIDTH // 2, 112 + bob)
         draw_wheel(surface, wheel_center, 52, math.sin(self.backdrop.time * 1.2) * 25)
-        theme.draw_text(surface, f.title, "VIRTUAL STEERING", theme.TEXT,
-                        (s.WIDTH // 2, 214), "center")
-        theme.draw_text(surface, f.medium, "Drive with your hands", theme.ACCENT,
-                        (s.WIDTH // 2, 268), "center")
+        theme.draw_text(
+            surface, f.title, "VIRTUAL STEERING", theme.TEXT, (s.WIDTH // 2, 214), "center"
+        )
+        theme.draw_text(
+            surface, f.medium, "Drive with your hands", theme.ACCENT, (s.WIDTH // 2, 268), "center"
+        )
         self.menu.draw(surface, f.medium)
         if self.message_time > 0:
-            theme.draw_text(surface, f.body, self.message, self.message_color,
-                            (s.WIDTH // 2, s.HEIGHT - 66), "center")
-        theme.draw_text(surface, f.small, "Up / Down: move     Enter: select     Esc: quit",
-                        theme.TEXT_DIM, (s.WIDTH // 2, s.HEIGHT - 34), "center")
+            theme.draw_text(
+                surface,
+                f.body,
+                self.message,
+                self.message_color,
+                (s.WIDTH // 2, s.HEIGHT - 66),
+                "center",
+            )
+        theme.draw_text(
+            surface,
+            f.small,
+            "Up / Down: move     Enter: select     Esc: quit",
+            theme.TEXT_DIM,
+            (s.WIDTH // 2, s.HEIGHT - 34),
+            "center",
+        )
 
 
 class CalibrationScreen:
@@ -120,11 +154,11 @@ class CalibrationScreen:
 
     PREVIEW = (400, 300)
 
-    def __init__(self, fonts, backdrop):
+    def __init__(self, fonts: Fonts, backdrop: Backdrop) -> None:
         self.fonts = fonts
         self.backdrop = backdrop
 
-    def handle_event(self, event):
+    def handle_event(self, event: pygame.event.Event) -> str | None:
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 return BACK
@@ -132,16 +166,29 @@ class CalibrationScreen:
                 return SKIP
         return None
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         self.backdrop.update(dt)
 
-    def draw(self, surface, calibrator, preview, can_skip, framing=None):
+    def draw(
+        self,
+        surface: pygame.Surface,
+        calibrator: Calibrator,
+        preview: Frame | None,
+        can_skip: bool,
+        framing: Framing | None = None,
+    ) -> None:
         f = self.fonts
         self.backdrop.draw(surface, darkness=205)
         c = s.WIDTH // 2
         theme.draw_text(surface, f.large, "Calibration", theme.TEXT, (c, 50), "center")
-        theme.draw_text(surface, f.medium, "Hold your hands straight for 2 seconds",
-                        theme.ACCENT, (c, 100), "center")
+        theme.draw_text(
+            surface,
+            f.medium,
+            "Hold your hands straight for 2 seconds",
+            theme.ACCENT,
+            (c, 100),
+            "center",
+        )
         frame = pygame.Rect(0, 0, *self.PREVIEW)
         frame.midtop = (c, 138)
         theme.draw_panel(surface, frame.inflate(16, 16), radius=14)
@@ -154,15 +201,17 @@ class CalibrationScreen:
                 image = pygame.transform.smoothscale(image, size)
             surface.blit(image, image.get_rect(center=frame.center))
         else:
-            theme.draw_text(surface, f.medium, "Starting camera...", theme.TEXT_DIM,
-                            frame.center, "center")
+            theme.draw_text(
+                surface, f.medium, "Starting camera...", theme.TEXT_DIM, frame.center, "center"
+            )
         if framing is not None and preview is not None:
             draw_status(surface, f.small, framing, (c, 458), "midtop")
         color = theme.GOOD if calibrator.done or calibrator.elapsed > 0 else theme.WARN
         theme.draw_text(surface, f.medium, calibrator.message, color, (c, 506), "center")
         draw_ring(surface, (c, 590), 50, calibrator.progress, color)
-        theme.draw_text(surface, f.body, f"{int(calibrator.progress * 100)}%", theme.TEXT,
-                        (c, 590), "center")
+        theme.draw_text(
+            surface, f.body, f"{int(calibrator.progress * 100)}%", theme.TEXT, (c, 590), "center"
+        )
         hint = "Esc: back      Enter: skip" if can_skip else "Esc: back"
         if can_skip:
             hint += " and use the saved calibration"
@@ -178,28 +227,40 @@ class GamepadScreen:
         ("Open a hand", "left trigger (brake)"),
     ]
 
-    def __init__(self, fonts, backdrop):
+    def __init__(self, fonts: Fonts, backdrop: Backdrop) -> None:
         self.fonts = fonts
         self.backdrop = backdrop
 
-    def handle_event(self, event):
+    def handle_event(self, event: pygame.event.Event) -> str | None:
         if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
             return BACK
         return None
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         self.backdrop.update(dt)
 
-    def draw(self, surface, state):
+    def draw(self, surface: pygame.Surface, state: tuple[float, float, float]) -> None:
         """`state` is (stick, left trigger, right trigger) as sent to the virtual gamepad."""
         f = self.fonts
         self.backdrop.draw(surface, darkness=200)
         c = s.WIDTH // 2
         theme.draw_text(surface, f.large, "Gamepad mode is on", theme.GOOD, (c, 60), "center")
-        theme.draw_text(surface, f.body, "Your hands now control a virtual Xbox 360 controller.",
-                        theme.TEXT, (c, 116), "center")
-        theme.draw_text(surface, f.body, "Click on your game and choose the controller as input.",
-                        theme.TEXT_DIM, (c, 144), "center")
+        theme.draw_text(
+            surface,
+            f.body,
+            "Your hands now control a virtual Xbox 360 controller.",
+            theme.TEXT,
+            (c, 116),
+            "center",
+        )
+        theme.draw_text(
+            surface,
+            f.body,
+            "Click on your game and choose the controller as input.",
+            theme.TEXT_DIM,
+            (c, 144),
+            "center",
+        )
         panel = pygame.Rect(0, 0, 640, 270)
         panel.midtop = (c, 190)
         theme.draw_panel(surface, panel, radius=16)
@@ -219,15 +280,35 @@ class GamepadScreen:
                 pygame.draw.line(surface, theme.TEXT, (mid, bar.y - 4), (mid, bar.bottom + 4), 2)
             elif value > 0:
                 fill = pygame.Rect(bar.x, bar.y, int(value * bar.width), bar.height)
-                pygame.draw.rect(surface, theme.GOOD if i == 1 else theme.BAD, fill,
-                                 border_radius=11)
-        theme.draw_text(surface, f.small, "A small preview window stays on top of your game.",
-                        theme.TEXT_DIM, (c, 500), "center")
-        theme.draw_text(surface, f.small, "Esc: stop and go back to the menu", theme.TEXT_DIM,
-                        (c, s.HEIGHT - 34), "center")
+                pygame.draw.rect(
+                    surface, theme.GOOD if i == 1 else theme.BAD, fill, border_radius=11
+                )
+        theme.draw_text(
+            surface,
+            f.small,
+            "A small preview window stays on top of your game.",
+            theme.TEXT_DIM,
+            (c, 500),
+            "center",
+        )
+        theme.draw_text(
+            surface,
+            f.small,
+            "Esc: stop and go back to the menu",
+            theme.TEXT_DIM,
+            (c, s.HEIGHT - 34),
+            "center",
+        )
 
 
-def draw_ring(surface, center, radius, progress, color, width=10):
+def draw_ring(
+    surface: pygame.Surface,
+    center: tuple[float, float],
+    radius: float,
+    progress: float,
+    color: Color,
+    width: int = 10,
+) -> None:
     """A ring that fills clockwise from the top as progress goes from 0 to 1."""
     cx, cy = center
     track = pygame.Surface((radius * 2 + 20, radius * 2 + 20), pygame.SRCALPHA)
@@ -248,44 +329,64 @@ def draw_ring(surface, center, radius, progress, color, width=10):
 
 
 CARDS = [
-    ("1  Hold a wheel", "Raise both hands in front of the camera as if gripping a wheel.",
-     art.hold_wheel),
-    ("2  Steer", "Tilt the wheel: right hand lower turns right, left hand lower turns left.",
-     art.steer),
-    ("3  Raise = faster",
-     "Fists up: faster. Fists down: slower. Your starting height holds speed.",
-     art.throttle),
+    (
+        "1  Hold a wheel",
+        "Raise both hands in front of the camera as if gripping a wheel.",
+        art.hold_wheel,
+    ),
+    (
+        "2  Steer",
+        "Tilt the wheel: right hand lower turns right, left hand lower turns left.",
+        art.steer,
+    ),
+    (
+        "3  Raise = faster",
+        "Fists up: faster. Fists down: slower. Your starting height holds speed.",
+        art.throttle,
+    ),
     ("4  Open to brake", "Open a hand to brake.", art.brake),
-    ("5  Stay in view", "Keep both hands in the camera view. No hands: the car slows down.",
-     art.stay_in_view),
+    (
+        "5  Stay in view",
+        "Keep both hands in the camera view. No hands: the car slows down.",
+        art.stay_in_view,
+    ),
     ("6  Distance", "Sit about an arm's length (50 to 80 cm) from the camera.", art.distance),
     ("7  Good light", "Face a light source. Avoid strong light behind you.", art.lighting),
-    ("8  No webcam?",
-     "Use Keyboard mode: Left/Right steer, Up/Down faster/slower, Space brakes.",
-     art.keyboard),
+    (
+        "8  No webcam?",
+        "Use Keyboard mode: Left/Right steer, Up/Down faster/slower, Space brakes.",
+        art.keyboard,
+    ),
 ]
 
 
 class HowToScreen:
-    def __init__(self, fonts, backdrop):
+    def __init__(self, fonts: Fonts, backdrop: Backdrop) -> None:
         self.fonts = fonts
         self.backdrop = backdrop
         self.back = Button("Back", BACK, (s.WIDTH // 2 - 110, s.HEIGHT - 76, 220, 50))
         self.back.glow = 1.0
 
-    def handle_event(self, event):
+    def handle_event(self, event: pygame.event.Event) -> str | None:
         if event.type == pygame.KEYDOWN and event.key in (
-                pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE, pygame.K_BACKSPACE):
+            pygame.K_ESCAPE,
+            pygame.K_RETURN,
+            pygame.K_SPACE,
+            pygame.K_BACKSPACE,
+        ):
             return BACK
-        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 \
-                and self.back.rect.collidepoint(event.pos):
+        if (
+            event.type == pygame.MOUSEBUTTONUP
+            and event.button == 1
+            and self.back.rect.collidepoint(event.pos)
+        ):
             return BACK
         return None
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         self.backdrop.update(dt)
 
-    def draw(self, surface):
+    def draw(self, surface: pygame.Surface) -> None:
         f = self.fonts
         self.backdrop.draw(surface)
         theme.draw_text(surface, f.large, "How to play", theme.TEXT, (s.WIDTH // 2, 44), "center")
@@ -305,7 +406,13 @@ class HowToScreen:
         self.back.draw(surface, f.medium)
 
     @staticmethod
-    def _wrap(surface, text, font, pos, width):
+    def _wrap(
+        surface: pygame.Surface,
+        text: str,
+        font: pygame.font.Font,
+        pos: tuple[float, float],
+        width: int,
+    ) -> None:
         line, y = "", pos[1]
         for word in text.split():
             trial = f"{line} {word}".strip()

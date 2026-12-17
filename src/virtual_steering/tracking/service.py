@@ -4,7 +4,28 @@ Opening a webcam takes seconds, so the app starts it once in the background and 
 (calibration, settings preview, race, gamepad mode) reuses it. It is only restarted when the
 chosen camera or resolution changes, or when it has failed.
 """
+
+from __future__ import annotations
+
 import threading
+from collections.abc import Callable, Hashable
+from typing import Any, Protocol
+
+from virtual_steering.datatypes import Frame
+
+
+class Controller(Protocol):
+    """What the camera service needs from a running hand controller."""
+
+    error: str | None
+    camera_index: int
+    tracking: bool
+
+    def get(self) -> tuple[Any, Frame | None]: ...
+
+    def wait_opened(self, timeout: float = 5.0) -> bool: ...
+
+    def stop(self) -> None: ...
 
 
 class CameraService:
@@ -14,21 +35,21 @@ class CameraService:
     starts a new one when `key` (the camera and resolution wanted) changed.
     """
 
-    def __init__(self, factory):
+    def __init__(self, factory: Callable[[], Controller]) -> None:
         self._factory = factory
-        self._controller = None
-        self._key = None
+        self._controller: Controller | None = None
+        self._key: Hashable | None = None
         self._lock = threading.Lock()
 
     @property
-    def controller(self):
+    def controller(self) -> Controller | None:
         return self._controller
 
     @property
-    def key(self):
+    def key(self) -> Hashable | None:
         return self._key
 
-    def acquire(self, key):
+    def acquire(self, key: Hashable) -> Controller:
         with self._lock:
             current = self._controller
             if current is not None and key == self._key and not getattr(current, "error", None):
@@ -38,24 +59,25 @@ class CameraService:
             self._key = key
             return self._controller
 
-    def wait_opened(self, timeout=5.0):
+    def wait_opened(self, timeout: float = 5.0) -> bool:
         """Wait until the camera has been opened (or failed to), so that nothing else probes it."""
         current = self._controller
         wait = getattr(current, "wait_opened", None)
-        return wait(timeout) if wait else True
+        return bool(wait(timeout)) if wait else True
 
-    def open_index(self):
+    def open_index(self) -> int | None:
         """The camera index that is open right now, or None."""
         current = self._controller
         if current is None or getattr(current, "error", None):
             return None
-        return getattr(current, "camera_index", None)
+        index: int | None = getattr(current, "camera_index", None)
+        return index
 
-    def stop(self):
+    def stop(self) -> None:
         with self._lock:
             self._stop_locked()
 
-    def _stop_locked(self):
+    def _stop_locked(self) -> None:
         if self._controller is not None:
             self._controller.stop()
         self._controller = None
@@ -65,17 +87,17 @@ class CameraService:
 class ServicePreview:
     """The settings screen's live camera picture, taken from the shared camera."""
 
-    def __init__(self, use_camera):
-        self._use_camera = use_camera     # () -> controller that is running, tracking off
-        self._controller = None
+    def __init__(self, use_camera: Callable[[], Controller]) -> None:
+        self._use_camera = use_camera  # () -> controller that is running, tracking off
+        self._controller: Controller | None = None
 
-    def show(self, index):
+    def show(self, index: int) -> None:
         self._controller = self._use_camera()
 
-    def stop(self):
+    def stop(self) -> None:
         self._controller = None
 
-    def get(self):
+    def get(self) -> tuple[Frame | None, bool]:
         """(latest RGB picture or None, True if the camera could not be started)."""
         controller = self._controller
         if controller is None:

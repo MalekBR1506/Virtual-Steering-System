@@ -1,4 +1,7 @@
 """Download helper for the MediaPipe hand landmarker model."""
+
+from __future__ import annotations
+
 import urllib.request
 from pathlib import Path
 
@@ -10,7 +13,7 @@ MODEL_URL = (
 )
 
 
-def ensure_model(path=None):
+def ensure_model(path: Path | str | None = None) -> Path:
     """Return the model path, downloading the file on first use."""
     path = Path(path) if path else model_path()
     if not path.exists():

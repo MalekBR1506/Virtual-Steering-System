@@ -7,14 +7,14 @@ import numpy as np  # noqa: E402
 import pygame  # noqa: E402
 import pytest  # noqa: E402
 
+from virtual_steering.datatypes import Hands  # noqa: E402
 from virtual_steering.game import app as app_module  # noqa: E402
 from virtual_steering.game import settings_screen, storage  # noqa: E402
 from virtual_steering.game.preview import draw_preview, draw_status  # noqa: E402
+from virtual_steering.runtime.hand_controller import HandController  # noqa: E402
 from virtual_steering.steering.controls import Controls  # noqa: E402
 from virtual_steering.tracking import framing  # noqa: E402
 from virtual_steering.tracking.cameras import CameraInfo  # noqa: E402
-from virtual_steering.runtime.hand_controller import HandController  # noqa: E402
-from virtual_steering.tracking.hand_tracker import Hands  # noqa: E402
 from virtual_steering.tracking.webcam import (  # noqa: E402
     RESOLUTIONS,
     Webcam,
@@ -57,13 +57,13 @@ def webcam(modes, resolution=None):
 
 
 def test_auto_picks_the_widest_native_mode():
-    assert webcam([(640, 480), (1280, 720), (1920, 1080)]).size == (1280, 720)   # HD is the cap
+    assert webcam([(640, 480), (1280, 720), (1920, 1080)]).size == (1280, 720)  # HD is the cap
     assert webcam([(640, 480), (1280, 720)]).size == (1280, 720)
 
 
 def test_auto_falls_back_to_what_the_camera_can_do():
     assert webcam([(640, 480)]).size == (640, 480)
-    assert webcam([(320, 240)]).size == (320, 240)     # even below the usual modes
+    assert webcam([(320, 240)]).size == (320, 240)  # even below the usual modes
 
 
 def test_chosen_resolution_is_used_when_available_else_the_best_effort():
@@ -115,6 +115,7 @@ def test_camera_settings_are_saved_and_survive_bad_data(tmp_path):
 
 # --- the picture fed to MediaPipe -----------------------------------------------------
 
+
 class WideCamera:
     size = (1920, 1080)
 
@@ -139,22 +140,25 @@ class RecordingTracker:
 
 def test_tracking_gets_the_full_frame_and_the_preview_keeps_the_aspect_ratio():
     tracker = RecordingTracker()
-    controller = HandController(camera_factory=lambda i, r=None: WideCamera(),
-                                tracker_factory=lambda: tracker)
+    controller = HandController(
+        camera_factory=lambda i, r=None: WideCamera(), tracker_factory=lambda: tracker
+    )
     controller.preview_width = 480
     controller.start()
     import time
+
     deadline = time.time() + 3
     while time.time() < deadline and controller.get()[1] is None:
         time.sleep(0.01)
     preview = controller.get()[1]
     controller.stop()
-    assert tracker.shapes and set(tracker.shapes) == {(360, 640, 3)}     # shrunk for MediaPipe
-    assert preview.shape == (270, 480, 3)                                # 16:9 stays 16:9
+    assert tracker.shapes and set(tracker.shapes) == {(360, 640, 3)}  # shrunk for MediaPipe
+    assert preview.shape == (270, 480, 3)  # 16:9 stays 16:9
     assert controller.camera_size == (1920, 1080)
 
 
 # --- framing guide ----------------------------------------------------------------------
+
 
 def hand(cx, cy, size=0.2):
     """21 points spread over a square of `size` (fraction of the picture height) around (cx, cy)."""
@@ -188,6 +192,7 @@ def test_move_back_when_hands_are_too_close_to_the_camera():
 
 # --- drawing ------------------------------------------------------------------------------
 
+
 def test_preview_keeps_the_picture_size_and_returns_its_rectangle():
     pygame.init()
     surface = pygame.Surface((960, 720))
@@ -205,6 +210,7 @@ def test_status_pill_draws_for_every_state(status):
 
 
 # --- app ----------------------------------------------------------------------------------
+
 
 class FakeController:
     def __init__(self):
@@ -226,6 +232,7 @@ class FakeController:
 
     def stats(self):
         from virtual_steering.tracking.pipeline import Stats
+
         return Stats(camera_size=(1280, 720))
 
     def stop(self):
@@ -250,7 +257,7 @@ def test_c_switches_the_preview_size_and_remembers_it(monkeypatch):
         app.draw()
     assert widths == [480, 240, 320, 480]
     assert storage.load_data()["preview_size"] == 1
-    assert app_module.App().preview_mode == 1           # restored on the next start
+    assert app_module.App().preview_mode == 1  # restored on the next start
     pygame.quit()
 
 
@@ -271,19 +278,19 @@ def test_settings_screen_changes_camera_and_resolution_and_saves(monkeypatch):
     app.scanner.wait()
     app.update(0.1)
     app.state = app_module.SETTINGS
-    app.handle_event(key(pygame.K_RIGHT))                # the second camera
+    app.handle_event(key(pygame.K_RIGHT))  # the second camera
     app.handle_event(key(pygame.K_DOWN))
-    app.handle_event(key(pygame.K_RIGHT))                # resolution 1280x720
+    app.handle_event(key(pygame.K_RIGHT))  # resolution 1280x720
     assert storage.load_camera() == (1, "1280x720")
     assert storage.load_camera_name() == "DroidCam Source"
     app.update(0.1)
     app.draw()
     app.handle_event(key(pygame.K_LEFT))
-    app.handle_event(key(pygame.K_LEFT))                 # wraps round to 640x480
+    app.handle_event(key(pygame.K_LEFT))  # wraps round to 640x480
     assert storage.load_camera() == (1, "640x480")
     app.handle_event(key(pygame.K_ESCAPE))
     assert app.state == app_module.MENU
-    assert app_module.App().settings_screen.camera_index == 1   # remembered
+    assert app_module.App().settings_screen.camera_index == 1  # remembered
     pygame.quit()
 
 
@@ -292,11 +299,11 @@ def test_menu_opens_settings_and_check_starts_the_camera(monkeypatch):
     monkeypatch.setattr(app_module, "start_hand_controller", lambda: fake)
     app = app_module.App()
     for _ in range(5):
-        app.handle_event(key(pygame.K_DOWN))             # Settings
+        app.handle_event(key(pygame.K_DOWN))  # Settings
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.SETTINGS
     for _ in range(3):
-        app.handle_event(key(pygame.K_DOWN))             # Check the picture
+        app.handle_event(key(pygame.K_DOWN))  # Check the picture
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.CALIBRATE and app.after_calibration == "menu"
     pygame.quit()

@@ -1,22 +1,28 @@
 """Small UI toolkit: buttons and a vertical menu with mouse and keyboard support."""
+
+from __future__ import annotations
+
 import pygame
+from pygame.event import Event
+from pygame.font import Font
+from pygame.surface import Surface
 
 from virtual_steering.game import theme
 
 
 class Button:
-    def __init__(self, label, action, rect):
+    def __init__(self, label: str, action: str, rect: tuple[int, int, int, int]) -> None:
         self.label = label
         self.action = action
         self.rect = pygame.Rect(rect)
-        self.glow = 0.0     # 0..1, animated highlight
+        self.glow = 0.0  # 0..1, animated highlight
         self.pressed = False
 
-    def update(self, dt, selected):
+    def update(self, dt: float, selected: bool) -> None:
         target = 1.0 if selected else 0.0
         self.glow += (target - self.glow) * min(1.0, dt * 14)
 
-    def draw(self, surface, font):
+    def draw(self, surface: Surface, font: Font) -> None:
         rect = self.rect.copy()
         if self.pressed:
             rect = rect.inflate(-6, -4)
@@ -35,14 +41,22 @@ class Button:
 class Menu:
     """A column of buttons. Up/Down/Enter or mouse to choose; handle_event returns an action."""
 
-    def __init__(self, items, center_x, top, width=340, height=56, gap=16):
+    def __init__(
+        self,
+        items: list[tuple[str, str]],
+        center_x: int,
+        top: int,
+        width: int = 340,
+        height: int = 56,
+        gap: int = 16,
+    ) -> None:
         self.buttons = [
             Button(label, action, (center_x - width // 2, top + i * (height + gap), width, height))
             for i, (label, action) in enumerate(items)
         ]
         self.index = 0
 
-    def handle_event(self, event):
+    def handle_event(self, event: Event) -> str | None:
         if event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_DOWN, pygame.K_s, pygame.K_TAB):
                 self.index = (self.index + 1) % len(self.buttons)
@@ -68,11 +82,11 @@ class Menu:
             return action
         return None
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         for i, button in enumerate(self.buttons):
             button.update(dt, i == self.index)
 
-    def draw(self, surface, font):
+    def draw(self, surface: Surface, font: Font) -> None:
         for button in self.buttons:
             button.draw(surface, font)
 
@@ -80,30 +94,47 @@ class Menu:
 class SoundButton:
     """Speaker icon that mutes and unmutes the sound."""
 
-    def __init__(self, rect):
+    def __init__(self, rect: tuple[int, int, int, int]) -> None:
         self.rect = pygame.Rect(rect)
 
-    def hit(self, event):
-        return (event.type == pygame.MOUSEBUTTONUP and event.button == 1
-                and self.rect.collidepoint(event.pos))
+    def hit(self, event: Event) -> bool:
+        return (
+            event.type == pygame.MOUSEBUTTONUP
+            and event.button == 1
+            and self.rect.collidepoint(event.pos)
+        )
 
-    def draw(self, surface, muted):
+    def draw(self, surface: Surface, muted: bool) -> None:
         hover = self.rect.collidepoint(pygame.mouse.get_pos())
         layer = pygame.Surface(self.rect.size, pygame.SRCALPHA)
-        pygame.draw.rect(layer, (14, 16, 24, 200 if hover else 150), layer.get_rect(),
-                         border_radius=10)
+        pygame.draw.rect(
+            layer, (14, 16, 24, 200 if hover else 150), layer.get_rect(), border_radius=10
+        )
         w, h = self.rect.size
         color = theme.TEXT_DIM if muted else theme.TEXT
         cy = h / 2
-        pygame.draw.polygon(layer, color, [(w * .22, cy - h * .12), (w * .36, cy - h * .12),
-                                           (w * .54, cy - h * .28), (w * .54, cy + h * .28),
-                                           (w * .36, cy + h * .12), (w * .22, cy + h * .12)])
+        pygame.draw.polygon(
+            layer,
+            color,
+            [
+                (w * 0.22, cy - h * 0.12),
+                (w * 0.36, cy - h * 0.12),
+                (w * 0.54, cy - h * 0.28),
+                (w * 0.54, cy + h * 0.28),
+                (w * 0.36, cy + h * 0.12),
+                (w * 0.22, cy + h * 0.12),
+            ],
+        )
         if muted:
-            pygame.draw.line(layer, theme.BAD, (w * .62, cy - h * .18), (w * .84, cy + h * .18), 3)
-            pygame.draw.line(layer, theme.BAD, (w * .62, cy + h * .18), (w * .84, cy - h * .18), 3)
+            pygame.draw.line(
+                layer, theme.BAD, (w * 0.62, cy - h * 0.18), (w * 0.84, cy + h * 0.18), 3
+            )
+            pygame.draw.line(
+                layer, theme.BAD, (w * 0.62, cy + h * 0.18), (w * 0.84, cy - h * 0.18), 3
+            )
         else:
             for r in (0.14, 0.26):
-                box = pygame.Rect(0, 0, w * r * 2, h * r * 2.4)
-                box.center = (w * .56, cy)
+                box = pygame.Rect(0, 0, int(w * r * 2), int(h * r * 2.4))
+                box.center = (int(w * 0.56), int(cy))
                 pygame.draw.arc(layer, color, box, -0.9, 0.9, 2)
         surface.blit(layer, self.rect.topleft)

@@ -1,5 +1,11 @@
 """Shared colors and fonts so every screen looks the same."""
+
+from __future__ import annotations
+
 import pygame
+from pygame.font import Font
+from pygame.rect import Rect
+from pygame.surface import Surface
 
 PANEL = (14, 16, 24, 215)
 PANEL_BORDER = (255, 255, 255, 40)
@@ -17,8 +23,8 @@ _FONT_NAMES = "segoeui,arial,helvetica,dejavusans"
 class Fonts:
     """Fonts used across the game. Create after pygame.init()."""
 
-    def __init__(self):
-        def make(size, bold=True):
+    def __init__(self) -> None:
+        def make(size: int, bold: bool = True) -> Font:
             return pygame.font.SysFont(_FONT_NAMES, size, bold=bold)
 
         self.small = make(15)
@@ -28,12 +34,12 @@ class Fonts:
         self.title = make(68)
 
 
-_panels = {}
-_texts = {}
-CACHE_LIMIT = 600      # surfaces kept per cache; the cache starts over when it is full
+_panels: dict[tuple[tuple[int, int], int], Surface] = {}
+_texts: dict[tuple[int, str, tuple[int, ...]], Surface] = {}
+CACHE_LIMIT = 600  # surfaces kept per cache; the cache starts over when it is full
 
 
-def draw_panel(surface, rect, radius=12):
+def draw_panel(surface: Surface, rect: Rect | tuple[int, int, int, int], radius: int = 12) -> None:
     """Translucent rounded panel (the picture is kept for the next frame)."""
     rect = pygame.Rect(rect)
     key = (rect.size, radius)
@@ -47,7 +53,7 @@ def draw_panel(surface, rect, radius=12):
     surface.blit(layer, rect.topleft)
 
 
-def render_text(font, text, color):
+def render_text(font: Font, text: str, color: tuple[int, int, int]) -> Surface:
     """The text as a surface. Rendering is slow and the HUD repeats the same words every frame."""
     key = (id(font), text, tuple(color))
     image = _texts.get(key)
@@ -58,7 +64,14 @@ def render_text(font, text, color):
     return image
 
 
-def draw_text(surface, font, text, color, pos, anchor="topleft"):
+def draw_text(
+    surface: Surface,
+    font: Font,
+    text: str,
+    color: tuple[int, int, int],
+    pos: tuple[float, float],
+    anchor: str = "topleft",
+) -> Rect:
     """Render text and place it by the given anchor (a pygame Rect attribute)."""
     image = render_text(font, text, color)
     rect = image.get_rect(**{anchor: pos})

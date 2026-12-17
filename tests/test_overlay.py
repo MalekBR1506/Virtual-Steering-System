@@ -11,8 +11,8 @@ def test_wheel_draws_pixels_around_the_center():
     frame = blank()
     draw_wheel(frame, (320, 240), 100, 0)
     assert frame.any()
-    assert frame[240, 320].any()      # hub
-    assert frame[0:130].sum() == 0     # nothing far above the wheel
+    assert frame[240, 320].any()  # hub
+    assert frame[0:130].sum() == 0  # nothing far above the wheel
 
 
 def test_wheel_rotates_with_the_angle():

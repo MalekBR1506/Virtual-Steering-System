@@ -20,3 +20,4 @@ tools/eval/data/**/*.avi
 tools/eval/data/**/*.mov
 tools/eval/data/**/*.mkv
 tools/eval/data/**/*.webm
+monkeytype.sqlite3

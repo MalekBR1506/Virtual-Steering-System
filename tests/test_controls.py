@@ -1,5 +1,5 @@
+from virtual_steering.datatypes import Hands
 from virtual_steering.steering.controls import ControlMapper
-from virtual_steering.tracking.hand_tracker import Hands
 
 TIPS = (8, 12, 16, 20)
 PIPS = (6, 10, 14, 18)
@@ -68,7 +68,7 @@ def test_tilt_steers_right_while_driving():
     c = settle(mapper(), hands(ly=0.3, ry=0.7, extended=False))
     assert c.steer > 0
     assert c.angle > 0
-    assert c.throttle == 0.0               # the hands' average height is still neutral
+    assert c.throttle == 0.0  # the hands' average height is still neutral
 
 
 def test_tilt_steers_left():

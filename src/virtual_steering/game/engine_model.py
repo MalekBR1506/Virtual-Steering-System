@@ -2,38 +2,41 @@
 
 Pure logic, no audio. `rpm` runs from 0 (nothing) to 1 (redline); IDLE_RPM is the idle.
 """
+
+from __future__ import annotations
+
 import math
 
 IDLE_RPM = 0.12
-GEAR_TOPS = (0.30, 0.48, 0.65, 0.82, 1.0)   # speed (fraction of top speed) at redline, per gear
-UPSHIFT_AT = 0.90                            # change up at this fraction of a gear's top speed
-DOWNSHIFT_AT = 0.80                          # change down below this fraction of the lower gear's
-SHIFT_TIME = 0.28                            # seconds the power is cut while changing gear
-LOAD_REVS = 0.06                             # extra revs at full pedal compared with a closed pedal
-SHIFT_DIP = 0.05                             # the revs sag a little extra while the clutch is out
+GEAR_TOPS = (0.30, 0.48, 0.65, 0.82, 1.0)  # speed (fraction of top speed) at redline, per gear
+UPSHIFT_AT = 0.90  # change up at this fraction of a gear's top speed
+DOWNSHIFT_AT = 0.80  # change down below this fraction of the lower gear's
+SHIFT_TIME = 0.28  # seconds the power is cut while changing gear
+LOAD_REVS = 0.06  # extra revs at full pedal compared with a closed pedal
+SHIFT_DIP = 0.05  # the revs sag a little extra while the clutch is out
 
 
-def clamp(value, low=0.0, high=1.0):
+def clamp(value: int | float, low: float = 0.0, high: float = 1.0) -> float:
     return max(low, min(high, value))
 
 
 class Drivetrain:
-    def __init__(self):
+    def __init__(self) -> None:
         self.gear = 1
         self.rpm = IDLE_RPM
-        self.power = 0.8          # 0..1, dips while the gear changes
+        self.power = 0.8  # 0..1, dips while the gear changes
         self.shift_left = 0.0
-        self.shifts = 0           # how many gear changes so far
+        self.shifts = 0  # how many gear changes so far
 
     @property
-    def shifting(self):
+    def shifting(self) -> bool:
         return self.shift_left > 0
 
-    def gear_rpm(self, speed, gear):
+    def gear_rpm(self, speed: float, gear: int) -> float:
         """The revs the wheels force on the engine at this speed in this gear."""
         return IDLE_RPM + (1 - IDLE_RPM) * min(1.1, speed / GEAR_TOPS[gear - 1])
 
-    def update(self, dt, speed_ratio, throttle):
+    def update(self, dt: float, speed_ratio: int | float, throttle: int | float) -> float:
         """Advance by dt seconds. `speed_ratio` is 0..1 of top speed, `throttle` the pedal 0..1."""
         speed = clamp(speed_ratio)
         throttle = clamp(throttle)
@@ -51,10 +54,10 @@ class Drivetrain:
         target = self.gear_rpm(speed, self.gear)
         # pulling away: the clutch slips, so the revs jump up before the car is moving
         launch = IDLE_RPM + 0.40 * throttle * (1 - min(1.0, speed / 0.08))
-        target = min(1.0, max(target, launch) + LOAD_REVS * throttle)   # pedal revs it higher
+        target = min(1.0, max(target, launch) + LOAD_REVS * throttle)  # pedal revs it higher
         if self.shifting:
             target -= SHIFT_DIP
-        rate = 7.0 if target > self.rpm else 3.5      # revs build quickly and fall back slower
+        rate = 7.0 if target > self.rpm else 3.5  # revs build quickly and fall back slower
         self.rpm += (target - self.rpm) * (1 - math.exp(-rate * dt))
         power = 0.55 if self.shifting else 0.5 + 0.5 * throttle
         self.power += (power - self.power) * (1 - math.exp(-12 * dt))

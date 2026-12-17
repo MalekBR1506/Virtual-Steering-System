@@ -6,25 +6,36 @@ projected with a simple perspective, and traffic and roadside objects are
 scaled by their distance from the camera. Hills and curves are part of the
 track and do not affect the physics.
 """
+
+from __future__ import annotations
+
 import math
 import random
 from functools import lru_cache
+from typing import TYPE_CHECKING, Protocol
 
 import pygame
 
 from virtual_steering.game import settings as s
 from virtual_steering.steering.throttle import is_braking
 
-SEG_LEN = 200.0           # length of one road segment (world units)
-ROAD_HALF = 1000.0        # half width of the road (world units)
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from typing import Any
+
+    from virtual_steering.datatypes import Color
+    from virtual_steering.game.entities import Car, Vehicle
+
+SEG_LEN = 200.0  # length of one road segment (world units)
+ROAD_HALF = 1000.0  # half width of the road (world units)
 CAM_HEIGHT = 850.0
-PLAYER_Z = 1000.0         # distance from the camera to the player's car
-FOCAL = 0.34 * PLAYER_Z   # puts the road edge 340 px from the centre at the player
-HORIZON = 250             # screen y of the horizon
+PLAYER_Z = 1000.0  # distance from the camera to the player's car
+FOCAL = 0.34 * PLAYER_Z  # puts the road edge 340 px from the centre at the player
+HORIZON = 250  # screen y of the horizon
 DRAW_SEGMENTS = 110
-SCENERY = ("bush", "rock", "sign", "board")   # dropped on the Low performance level
-Z_PER_PIXEL = 8.0         # world units per pixel of game distance
-CAM_FOLLOW = 0.75         # how much the camera follows the car sideways
+SCENERY = ("bush", "rock", "sign", "board")  # dropped on the Low performance level
+Z_PER_PIXEL = 8.0  # world units per pixel of game distance
+CAM_FOLLOW = 0.75  # how much the camera follows the car sideways
 NEAR_Z = 300.0
 
 SKY_TOP = (40, 100, 205)
@@ -59,29 +70,41 @@ SECTIONS = [
 ]
 
 
+class RoadView(Protocol):
+    """What the road needs to draw a scene: the game, or the menu backdrop."""
+
+    dist: float
+    steer: float
+    throttle: float
+    player: Car
+    traffic: list[Vehicle]
+
+
 class Segment:
     __slots__ = ("index", "y1", "y2", "curve", "sprites")
 
-    def __init__(self, index, y1, y2, curve):
+    def __init__(self, index: int, y1: float, y2: float, curve: float) -> None:
         self.index = index
         self.y1, self.y2, self.curve = y1, y2, curve
-        self.sprites = []   # (kind, offset in road half widths, variant)
+        self.sprites: list[tuple[str, float, float]] = (
+            []
+        )  # (kind, offset in road half widths, variant)
 
 
-def _ease(a, b, p):
+def _ease(a: float, b: float, p: float) -> float:
     return a + (b - a) * (-math.cos(p * math.pi) / 2 + 0.5)
 
 
-def build_track(seed=7):
+def build_track(seed: int = 7) -> list[Segment]:
     """Return the list of segments of one lap of the track."""
     rng = random.Random(seed)
-    segments = []
+    segments: list[Segment] = []
 
-    def add(curve, y2):
+    def add(curve: float, y2: float) -> None:
         y1 = segments[-1].y2 if segments else 0.0
         segments.append(Segment(len(segments), y1, y2, curve))
 
-    def road(enter, hold, leave, curve, dy):
+    def road(enter: int, hold: int, leave: int, curve: float, dy: float) -> None:
         start = segments[-1].y2 if segments else 0.0
         end = start + dy
         total = enter + hold + leave
@@ -94,12 +117,12 @@ def build_track(seed=7):
 
     for section in SECTIONS:
         road(*section)
-    road(30, 0, 30, 0, -segments[-1].y2)     # come back to ground level, so the lap loops
+    road(30, 0, 30, 0, -segments[-1].y2)  # come back to ground level, so the lap loops
     _decorate(segments, rng)
     return segments
 
 
-def _decorate(segments, rng):
+def _decorate(segments: list[Segment], rng: random.Random) -> None:
     """Put trees, lamp posts and signs along the road."""
     for seg in segments:
         i = seg.index
@@ -117,23 +140,34 @@ def _decorate(segments, rng):
 
 
 @lru_cache(maxsize=16384)
-def mix(color, other, amount):
+def mix(color: Color, other: Color, amount: float) -> Color:
     """Blend `color` toward `other` (amount 0..1). Cached, as the same blends repeat."""
-    return (int(color[0] + (other[0] - color[0]) * amount),
-            int(color[1] + (other[1] - color[1]) * amount),
-            int(color[2] + (other[2] - color[2]) * amount))
+    return (
+        int(color[0] + (other[0] - color[0]) * amount),
+        int(color[1] + (other[1] - color[1]) * amount),
+        int(color[2] + (other[2] - color[2]) * amount),
+    )
 
 
-def shade(color, factor):
-    return tuple(max(0, min(255, int(c * factor))) for c in color)
+def shade(color: Color, factor: float) -> Color:
+    r, g, b = (max(0, min(255, int(c * factor))) for c in color)
+    return (r, g, b)
 
 
-def draw_car_rear(surface, cx, by, w, color, braking=False, fog=0.0):
+def draw_car_rear(
+    surface: pygame.Surface,
+    cx: float,
+    by: float,
+    w: float,
+    color: Color,
+    braking: bool = False,
+    fog: float = 0.0,
+) -> None:
     """Draw a car seen from behind. (cx, by) is the middle of its bottom edge."""
     if w < 2:
         return
 
-    def c(col):
+    def c(col: Color) -> Color:
         return mix(col, FOG, fog)
 
     h = 0.74 * w
@@ -146,27 +180,55 @@ def draw_car_rear(surface, cx, by, w, color, braking=False, fog=0.0):
         x = cx + side * 0.5 * w - 0.085 * w
         pygame.draw.rect(surface, wheel, (x, by - 0.27 * w, 0.17 * w, 0.27 * w))
     radius = max(1, int(0.1 * w))
-    pygame.draw.rect(surface, c(color), (cx - 0.48 * w, by - 0.5 * w, 0.96 * w, 0.44 * w),
-                     border_radius=radius)
-    pygame.draw.rect(surface, c(shade(color, 0.55)),
-                     (cx - 0.46 * w, by - 0.17 * w, 0.92 * w, 0.11 * w), border_radius=radius)
-    pygame.draw.polygon(surface, c(shade(color, 0.8)), [
-        (cx - 0.38 * w, by - 0.49 * w), (cx - 0.27 * w, by - h),
-        (cx + 0.27 * w, by - h), (cx + 0.38 * w, by - 0.49 * w)])
-    pygame.draw.polygon(surface, c((26, 34, 52)), [
-        (cx - 0.31 * w, by - 0.5 * w), (cx - 0.23 * w, by - 0.69 * w),
-        (cx + 0.23 * w, by - 0.69 * w), (cx + 0.31 * w, by - 0.5 * w)])
+    pygame.draw.rect(
+        surface, c(color), (cx - 0.48 * w, by - 0.5 * w, 0.96 * w, 0.44 * w), border_radius=radius
+    )
+    pygame.draw.rect(
+        surface,
+        c(shade(color, 0.55)),
+        (cx - 0.46 * w, by - 0.17 * w, 0.92 * w, 0.11 * w),
+        border_radius=radius,
+    )
+    pygame.draw.polygon(
+        surface,
+        c(shade(color, 0.8)),
+        [
+            (cx - 0.38 * w, by - 0.49 * w),
+            (cx - 0.27 * w, by - h),
+            (cx + 0.27 * w, by - h),
+            (cx + 0.38 * w, by - 0.49 * w),
+        ],
+    )
+    pygame.draw.polygon(
+        surface,
+        c((26, 34, 52)),
+        [
+            (cx - 0.31 * w, by - 0.5 * w),
+            (cx - 0.23 * w, by - 0.69 * w),
+            (cx + 0.23 * w, by - 0.69 * w),
+            (cx + 0.31 * w, by - 0.5 * w),
+        ],
+    )
     light = (255, 70, 60) if braking else (150, 16, 20)
     for side in (-1, 1):
         x = cx + side * 0.36 * w - 0.1 * w
         pygame.draw.rect(surface, c(light), (x, by - 0.4 * w, 0.2 * w, 0.1 * w))
         if braking and w > 20:
-            pygame.draw.rect(surface, c((255, 180, 150)),
-                             (x + 0.05 * w, by - 0.38 * w, 0.1 * w, 0.05 * w))
+            pygame.draw.rect(
+                surface, c((255, 180, 150)), (x + 0.05 * w, by - 0.38 * w, 0.1 * w, 0.05 * w)
+            )
     pygame.draw.rect(surface, c((228, 228, 220)), (cx - 0.1 * w, by - 0.29 * w, 0.2 * w, 0.08 * w))
 
 
-def draw_player_car(surface, cx, by, w, color, tilt=0.0, braking=False):
+def draw_player_car(
+    surface: pygame.Surface,
+    cx: float,
+    by: float,
+    w: float,
+    color: Color,
+    tilt: float = 0.0,
+    braking: bool = False,
+) -> None:
     """Draw the player's car, leaning with the steering."""
     sw, sh = int(w * 1.4) + 4, int(w * 1.0) + 4
     layer = pygame.Surface((sw, sh), pygame.SRCALPHA)
@@ -179,27 +241,29 @@ def draw_player_car(surface, cx, by, w, color, tilt=0.0, braking=False):
 class Road3D:
     """Draws the road, sky, roadside objects and traffic for a Game."""
 
-    def __init__(self, seed=7, height=s.PLAY_HEIGHT):
+    def __init__(self, seed: int = 7, height: int = s.PLAY_HEIGHT) -> None:
         self.segments = build_track(seed)
         self.length = len(self.segments) * SEG_LEN
         self.width, self.height = s.WIDTH, height
         self.sky = self._make_sky()
-        self.mountains = [self._make_mountains(110, (128, 152, 196), 1),
-                          self._make_mountains(70, (88, 118, 160), 2)]
+        self.mountains = [
+            self._make_mountains(110, (128, 152, 196), 1),
+            self._make_mountains(70, (88, 118, 160), 2),
+        ]
         self.bg = 0.0
-        self._last_dist = None
+        self._last_dist: float | None = None
         self.curve_here = 0.0
         self.draw_segments = DRAW_SEGMENTS
         self.scenery = True
 
-    def set_detail(self, segments, scenery):
+    def set_detail(self, segments: int, scenery: bool) -> None:
         """How far ahead to draw, and whether to draw the small roadside objects."""
         self.draw_segments = min(DRAW_SEGMENTS, segments)
         self.scenery = scenery
 
     # --- background ----------------------------------------------------------
 
-    def _make_sky(self):
+    def _make_sky(self) -> pygame.Surface:
         sky = pygame.Surface((self.width, HORIZON + 1))
         for y in range(HORIZON + 1):
             t = (y / HORIZON) ** 1.4
@@ -208,13 +272,12 @@ class Road3D:
         pygame.draw.circle(sky, (255, 252, 235), (self.width // 2 + 210, HORIZON - 110), 36)
         return sky
 
-    def _make_mountains(self, amplitude, color, seed):
+    def _make_mountains(self, amplitude: int, color: Color, seed: int) -> pygame.Surface:
         """A wide strip of mountains that repeats seamlessly sideways."""
         rng = random.Random(seed)
         tile = self.width * 2
         strip = pygame.Surface((tile, amplitude + 4), pygame.SRCALPHA)
-        waves = [(rng.randint(2, 9), rng.uniform(0, 6.28), rng.uniform(0.3, 1.0))
-                 for _ in range(4)]
+        waves = [(rng.randint(2, 9), rng.uniform(0, 6.28), rng.uniform(0.3, 1.0)) for _ in range(4)]
         norm = sum(a for _, _, a in waves)
         for x in range(tile):
             v = sum(a * math.sin(2 * math.pi * k * x / tile + p) for k, p, a in waves)
@@ -222,7 +285,7 @@ class Road3D:
             pygame.draw.line(strip, color, (x, int(top)), (x, amplitude + 4))
         return strip
 
-    def _draw_background(self, surface):
+    def _draw_background(self, surface: pygame.Surface) -> None:
         surface.blit(self.sky, (0, 0))
         for strip, factor in zip(self.mountains, (1.0, 2.2)):
             tile = strip.get_width()
@@ -230,25 +293,26 @@ class Road3D:
             y = HORIZON - strip.get_height() + 4
             surface.blit(strip, (x, y))
             surface.blit(strip, (x + tile, y))
-        pygame.draw.rect(surface, mix(GRASS_LIGHT, FOG, 0.85),
-                         (0, HORIZON, self.width, self.height - HORIZON))
+        pygame.draw.rect(
+            surface, mix(GRASS_LIGHT, FOG, 0.85), (0, HORIZON, self.width, self.height - HORIZON)
+        )
 
     # --- projection ----------------------------------------------------------
 
     @staticmethod
-    def project(rc, yrel, z):
+    def project(rc: float, yrel: float, z: float) -> tuple[float, float, float]:
         """Screen x, y and scale for a point (sideways offset, height, depth) of the camera."""
         scale = FOCAL / z
         return s.WIDTH / 2 + rc * scale, HORIZON + (CAM_HEIGHT - yrel) * scale, scale
 
-    def _height_at(self, pos):
+    def _height_at(self, pos: float) -> float:
         seg = self.segments[int(pos // SEG_LEN) % len(self.segments)]
         t = (pos % SEG_LEN) / SEG_LEN
         return seg.y1 + (seg.y2 - seg.y1) * t
 
     # --- drawing -------------------------------------------------------------
 
-    def draw(self, surface, game):
+    def draw(self, surface: pygame.Surface, game: RoadView) -> None:
         old_clip = surface.get_clip()
         surface.set_clip(pygame.Rect(0, 0, self.width, self.height))
         pos = game.dist * Z_PER_PIXEL
@@ -275,7 +339,7 @@ class Road3D:
         info = []
         x = 0.0
         dx = -base_seg.curve * percent
-        top = self.height
+        top: float = self.height
         visible = []
         for n in range(self.draw_segments):
             seg = self.segments[(base + n) % n_seg]
@@ -311,34 +375,65 @@ class Road3D:
             self._paint_thing(surface, kind, sx, sy, scale, extra, fog)
         surface.set_clip(old_clip)
 
-    def _paint_segment(self, surface, seg, n, x1, y1, w1, x2, y2, w2):
+    def _paint_segment(
+        self,
+        surface: pygame.Surface,
+        seg: Segment,
+        n: int,
+        x1: float,
+        y1: float,
+        w1: float,
+        x2: float,
+        y2: float,
+        w2: float,
+    ) -> None:
         fog = min(0.92, (n / self.draw_segments) ** 2 * 1.15)
         light = (seg.index // 3) % 2 == 0
 
-        def col(color):
+        def col(color: Color) -> Color:
             return mix(color, FOG, fog)
 
         width = self.width
-        surface.fill(col(GRASS_LIGHT if light else GRASS_DARK),
-                     (0, int(y2), width, int(y1 - y2) + 2))
+        surface.fill(
+            col(GRASS_LIGHT if light else GRASS_DARK), (0, int(y2), width, int(y1 - y2) + 2)
+        )
         r1, r2 = w1 * 0.09, w2 * 0.09
         rumble = col(RUMBLE_A if light else RUMBLE_B)
         for side in (-1, 1):
-            pygame.draw.polygon(surface, rumble, [
-                (x1 + side * w1, y1), (x1 + side * (w1 + r1), y1),
-                (x2 + side * (w2 + r2), y2), (x2 + side * w2, y2)])
-        pygame.draw.polygon(surface, col(ROAD_LIGHT if light else ROAD_DARK),
-                            [(x1 - w1, y1), (x1 + w1, y1), (x2 + w2, y2), (x2 - w2, y2)])
+            pygame.draw.polygon(
+                surface,
+                rumble,
+                [
+                    (x1 + side * w1, y1),
+                    (x1 + side * (w1 + r1), y1),
+                    (x2 + side * (w2 + r2), y2),
+                    (x2 + side * w2, y2),
+                ],
+            )
+        pygame.draw.polygon(
+            surface,
+            col(ROAD_LIGHT if light else ROAD_DARK),
+            [(x1 - w1, y1), (x1 + w1, y1), (x2 + w2, y2), (x2 - w2, y2)],
+        )
         if light and fog < 0.8:
             line = col(LANE_LINE)
             for k in range(1, s.LANES):
                 u = -1 + 2 * k / s.LANES
                 lw1, lw2 = max(0.6, w1 * 0.011), max(0.4, w2 * 0.011)
-                pygame.draw.polygon(surface, line, [
-                    (x1 + u * w1 - lw1, y1), (x1 + u * w1 + lw1, y1),
-                    (x2 + u * w2 + lw2, y2), (x2 + u * w2 - lw2, y2)])
+                pygame.draw.polygon(
+                    surface,
+                    line,
+                    [
+                        (x1 + u * w1 - lw1, y1),
+                        (x1 + u * w1 + lw1, y1),
+                        (x2 + u * w2 + lw2, y2),
+                        (x2 + u * w2 - lw2, y2),
+                    ],
+                )
 
-    def _locate(self, rel_z, cam_off, info):
+    def _locate(
+        self, rel_z: float, cam_off: float, info: list[list[float]]
+    ) -> tuple[int, float] | None:
         """Segment number and position inside it for a point rel_z ahead of the camera."""
         t = rel_z + cam_off
         n = int(t // SEG_LEN)
@@ -346,12 +441,21 @@ class Road3D:
             return None
         return n, (t % SEG_LEN) / SEG_LEN
 
-    def _collect_things(self, game, base, cam_z, cam_off, player_y, cam_lat, info):
+    def _collect_things(
+        self,
+        game: RoadView,
+        base: int,
+        cam_z: float,
+        cam_off: float,
+        player_y: float,
+        cam_lat: float,
+        info: list[list[float]],
+    ) -> list[tuple[float, int, str, float, float, float, tuple[Any, ...]]]:
         """Everything standing on the road: (depth, segment, kind, x, y, scale, extra)."""
-        things = []
+        things: list[tuple[float, int, str, float, float, float, tuple[Any, ...]]] = []
         half_road = s.ROAD_WIDTH / 2
 
-        def add(rel_z, offset_world, kind, extra):
+        def add(rel_z: float, offset_world: float, kind: str, extra: tuple[Any, ...]) -> None:
             found = self._locate(rel_z, cam_off, info)
             if not found or rel_z < 800:
                 return
@@ -379,13 +483,28 @@ class Road3D:
         add(PLAYER_Z, nx * ROAD_HALF, "player", (game.player.color, braking, game.steer))
         return things
 
-    def _paint_thing(self, surface, kind, sx, sy, scale, extra, fog):
-        def col(color):
+    def _paint_thing(
+        self,
+        surface: pygame.Surface,
+        kind: str,
+        sx: float,
+        sy: float,
+        scale: float,
+        extra: tuple[Any, ...],
+        fog: float,
+    ) -> None:
+        def col(color: Color) -> Color:
             return mix(color, FOG, fog)
 
         if kind == "car":
-            draw_car_rear(surface, sx, sy, s.CAR_WIDTH / s.ROAD_WIDTH * 2 * ROAD_HALF * scale,
-                          extra[0], fog=fog)
+            draw_car_rear(
+                surface,
+                sx,
+                sy,
+                s.CAR_WIDTH / s.ROAD_WIDTH * 2 * ROAD_HALF * scale,
+                extra[0],
+                fog=fog,
+            )
         elif kind == "player":
             color, braking, steer = extra
             w = s.CAR_WIDTH / s.ROAD_WIDTH * 2 * ROAD_HALF * scale
@@ -397,14 +516,17 @@ class Road3D:
         elif kind == "bush":
             r = 330 * scale
             pygame.draw.ellipse(surface, col((36, 108, 48)), (sx - r, sy - r * 1.3, 2 * r, r * 1.4))
-            pygame.draw.ellipse(surface, col((60, 142, 62)),
-                                (sx - r * 0.7, sy - r * 1.25, r * 1.2, r * 0.8))
+            pygame.draw.ellipse(
+                surface, col((60, 142, 62)), (sx - r * 0.7, sy - r * 1.25, r * 1.2, r * 0.8)
+            )
         elif kind == "rock":
             r = 300 * scale
-            pygame.draw.ellipse(surface, col((112, 112, 118)),
-                                (sx - r, sy - r * 1.1, 2 * r, r * 1.2))
-            pygame.draw.ellipse(surface, col((150, 150, 156)),
-                                (sx - r * 0.6, sy - r * 1.05, r, r * 0.6))
+            pygame.draw.ellipse(
+                surface, col((112, 112, 118)), (sx - r, sy - r * 1.1, 2 * r, r * 1.2)
+            )
+            pygame.draw.ellipse(
+                surface, col((150, 150, 156)), (sx - r * 0.6, sy - r * 1.05, r, r * 0.6)
+            )
         elif kind == "pole":
             self._pole(surface, sx, sy, scale, col)
         elif kind == "sign":
@@ -412,30 +534,57 @@ class Road3D:
         elif kind == "board":
             self._board(surface, sx, sy, scale, extra[0], col)
 
-    def _tree(self, surface, sx, sy, scale, variant, col):
+    def _tree(
+        self,
+        surface: pygame.Surface,
+        sx: float,
+        sy: float,
+        scale: float,
+        variant: float,
+        col: Callable[[Color], Color],
+    ) -> None:
         tw = max(1.0, 110 * scale)
-        pygame.draw.rect(surface, col((92, 62, 38)),
-                         (sx - tw / 2, sy - 520 * scale, tw, 520 * scale))
+        pygame.draw.rect(
+            surface, col((92, 62, 38)), (sx - tw / 2, sy - 520 * scale, tw, 520 * scale)
+        )
         r = (480 + 120 * variant) * scale
         cy = sy - 520 * scale - r * 0.75
         pygame.draw.ellipse(surface, col((32, 104, 48)), (sx - r, cy - r, 2 * r, 1.8 * r))
-        pygame.draw.ellipse(surface, col((58, 140, 60)),
-                            (sx - r * 0.75, cy - r * 0.95, r * 1.2, r * 1.0))
+        pygame.draw.ellipse(
+            surface, col((58, 140, 60)), (sx - r * 0.75, cy - r * 0.95, r * 1.2, r * 1.0)
+        )
 
-    def _pine(self, surface, sx, sy, scale, variant, col):
+    def _pine(
+        self,
+        surface: pygame.Surface,
+        sx: float,
+        sy: float,
+        scale: float,
+        variant: float,
+        col: Callable[[Color], Color],
+    ) -> None:
         tw = max(1.0, 90 * scale)
-        pygame.draw.rect(surface, col((86, 60, 40)),
-                         (sx - tw / 2, sy - 260 * scale, tw, 260 * scale))
+        pygame.draw.rect(
+            surface, col((86, 60, 40)), (sx - tw / 2, sy - 260 * scale, tw, 260 * scale)
+        )
         height = (1900 + 500 * variant) * scale
         for i in range(3):
             base_y = sy - 200 * scale - i * height * 0.26
             half = (520 - i * 130) * scale
             tip = base_y - height * 0.42
             green = (24 + i * 8, 92 + i * 14, 52 + i * 6)
-            pygame.draw.polygon(surface, col(green),
-                                [(sx - half, base_y), (sx + half, base_y), (sx, tip)])
+            pygame.draw.polygon(
+                surface, col(green), [(sx - half, base_y), (sx + half, base_y), (sx, tip)]
+            )
 
-    def _pole(self, surface, sx, sy, scale, col):
+    def _pole(
+        self,
+        surface: pygame.Surface,
+        sx: float,
+        sy: float,
+        scale: float,
+        col: Callable[[Color], Color],
+    ) -> None:
         w = max(1.0, 38 * scale)
         side = -1 if sx < s.WIDTH / 2 else 1
         top = sy - 1900 * scale
@@ -445,29 +594,55 @@ class Road3D:
         pygame.draw.line(surface, col((90, 92, 100)), (sx, top), (x2, top), max(1, int(w)))
         pygame.draw.circle(surface, col((255, 236, 170)), (x2, top + w), max(1, int(110 * scale)))
 
-    def _sign(self, surface, sx, sy, scale, variant, col):
+    def _sign(
+        self,
+        surface: pygame.Surface,
+        sx: float,
+        sy: float,
+        scale: float,
+        variant: float,
+        col: Callable[[Color], Color],
+    ) -> None:
         w = max(1.0, 50 * scale)
-        pygame.draw.rect(surface, col((120, 120, 128)),
-                         (sx - w / 2, sy - 1100 * scale, w, 1100 * scale))
+        pygame.draw.rect(
+            surface, col((120, 120, 128)), (sx - w / 2, sy - 1100 * scale, w, 1100 * scale)
+        )
         size = 520 * scale
         color = (240, 190, 30) if variant < 0.5 else (40, 110, 200)
         board = (sx - size / 2, sy - 1100 * scale - size, size, size)
         pygame.draw.rect(surface, col(color), board, border_radius=max(1, int(size * 0.12)))
-        pygame.draw.rect(surface, col((250, 250, 250)), board, max(1, int(size * 0.07)),
-                         border_radius=max(1, int(size * 0.12)))
+        pygame.draw.rect(
+            surface,
+            col((250, 250, 250)),
+            board,
+            max(1, int(size * 0.07)),
+            border_radius=max(1, int(size * 0.12)),
+        )
 
-    def _board(self, surface, sx, sy, scale, variant, col):
+    def _board(
+        self,
+        surface: pygame.Surface,
+        sx: float,
+        sy: float,
+        scale: float,
+        variant: float,
+        col: Callable[[Color], Color],
+    ) -> None:
         w = max(1.0, 70 * scale)
         for dx in (-650, 650):
-            pygame.draw.rect(surface, col((100, 100, 108)),
-                             (sx + dx * scale - w / 2, sy - 1400 * scale, w, 1400 * scale))
+            pygame.draw.rect(
+                surface,
+                col((100, 100, 108)),
+                (sx + dx * scale - w / 2, sy - 1400 * scale, w, 1400 * scale),
+            )
         face = pygame.Rect(0, 0, 1900 * scale, 800 * scale)
-        face.midbottom = (sx, sy - 1400 * scale + 800 * scale)
-        face.y = sy - 2200 * scale
+        face.midbottom = (int(sx), int(sy - 1400 * scale + 800 * scale))
+        face.y = int(sy - 2200 * scale)
         pygame.draw.rect(surface, col((250, 250, 250)), face)
         stripe = (220, 50, 50) if variant < 0.5 else (30, 150, 120)
         inner = face.inflate(-face.width * 0.08, -face.height * 0.16)
         pygame.draw.rect(surface, col(stripe), inner)
-        band = pygame.Rect(inner.x, inner.centery - inner.height * 0.12, inner.width,
-                           inner.height * 0.24)
+        band = pygame.Rect(
+            inner.x, inner.centery - inner.height * 0.12, inner.width, inner.height * 0.24
+        )
         pygame.draw.rect(surface, col((250, 250, 250)), band)

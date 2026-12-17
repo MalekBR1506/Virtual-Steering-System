@@ -22,9 +22,10 @@ OBS = CameraInfo(3, "OBS Virtual Camera")
 
 # --- which camera to use ----------------------------------------------------------------------
 
+
 def test_the_saved_camera_is_kept_when_it_still_exists():
     assert choose_camera(2, "DroidCam Source", [WEBCAM, DROID]) == (DROID, None)
-    assert choose_camera(0, "", [WEBCAM, DROID]) == (WEBCAM, None)           # an older save
+    assert choose_camera(0, "", [WEBCAM, DROID]) == (WEBCAM, None)  # an older save
 
 
 def test_a_missing_camera_falls_back_to_the_first_working_one_with_a_message():
@@ -42,7 +43,7 @@ def test_a_saved_index_without_a_name_falls_back_by_index():
 
 
 def test_a_camera_is_found_by_name_when_its_number_changed():
-    moved = CameraInfo(1, "DroidCam Source")                  # it used to be number 2
+    moved = CameraInfo(1, "DroidCam Source")  # it used to be number 2
     assert choose_camera(2, "DroidCam Source", [WEBCAM, moved]) == (moved, None)
 
 
@@ -58,6 +59,7 @@ def test_no_working_camera_gives_nothing_and_a_message():
 
 # --- scanning -----------------------------------------------------------------------------------
 
+
 def test_scan_lists_only_the_indices_that_open_with_their_names():
     names = lambda: ["Integrated Webcam", "Broken Camera", "DroidCam Source"]  # noqa: E731
     tried = []
@@ -68,7 +70,7 @@ def test_scan_lists_only_the_indices_that_open_with_their_names():
 
     found = scan(opener=opener, names=names)
     assert found == [CameraInfo(0, "Integrated Webcam"), CameraInfo(2, "DroidCam Source")]
-    assert tried == [0, 1, 2]                      # only as many as Windows listed devices
+    assert tried == [0, 1, 2]  # only as many as Windows listed devices
 
 
 def test_scan_without_names_calls_cameras_camera_n():
@@ -93,7 +95,7 @@ def test_device_names_are_empty_off_windows_or_without_pygrabber(monkeypatch):
     monkeypatch.setattr(cameras.sys, "platform", "linux")
     assert device_names() == []
     monkeypatch.setattr(cameras.sys, "platform", "win32")
-    monkeypatch.setitem(__import__("sys").modules, "pygrabber", None)       # import fails
+    monkeypatch.setitem(__import__("sys").modules, "pygrabber", None)  # import fails
     assert device_names() == []
 
 
@@ -127,6 +129,7 @@ def test_a_scan_that_crashes_just_finds_nothing():
 
 # --- scanning around the open camera -------------------------------------------------------------
 
+
 def test_scan_stops_at_the_first_missing_index_when_windows_gave_no_names():
     tried = []
 
@@ -151,6 +154,7 @@ def test_scan_lists_the_open_camera_without_probing_it_again():
 
 
 # --- the shared camera -------------------------------------------------------------------------
+
 
 class FakeController:
     def __init__(self, index=0):
@@ -216,6 +220,7 @@ def test_the_settings_preview_shows_the_shared_cameras_picture():
 
 # --- settings screen ------------------------------------------------------------------------------
 
+
 class RecordingPreview:
     def __init__(self):
         self.calls = []
@@ -237,12 +242,18 @@ def key(k):
 def make_screen(found, index=0, name="Integrated Webcam"):
     from virtual_steering.game.screens import Backdrop
     from virtual_steering.game.theme import Fonts
+
     pygame.init()
     saved = []
     screen = settings_screen.SettingsScreen(
-        Fonts(), Backdrop(), index, "auto", on_change=lambda: saved.append(
-            (screen.camera_index, screen.camera_name)),
-        camera_name=name, preview=RecordingPreview())
+        Fonts(),
+        Backdrop(),
+        index,
+        "auto",
+        on_change=lambda: saved.append((screen.camera_index, screen.camera_name)),
+        camera_name=name,
+        preview=RecordingPreview(),
+    )
     screen.set_cameras(found)
     return screen, saved
 
@@ -253,11 +264,11 @@ def test_camera_row_only_steps_through_cameras_that_work():
     screen.handle_event(key(pygame.K_RIGHT))
     assert (screen.camera_index, screen.rows[0].text()) == (2, "DroidCam Source")
     screen.handle_event(key(pygame.K_RIGHT))
-    screen.handle_event(key(pygame.K_RIGHT))                   # wraps round
+    screen.handle_event(key(pygame.K_RIGHT))  # wraps round
     assert screen.camera_index == 0
     screen.handle_event(key(pygame.K_LEFT))
     assert screen.camera_index == 3
-    assert saved[-1] == (3, "OBS Virtual Camera")              # name saved with the number
+    assert saved[-1] == (3, "OBS Virtual Camera")  # name saved with the number
 
 
 def test_the_live_preview_follows_the_selected_camera():
@@ -304,6 +315,7 @@ def test_settings_screen_draws_with_a_live_frame_and_a_message():
 
 # --- the app ---------------------------------------------------------------------------------
 
+
 def start_app(monkeypatch, found, saved=None):
     if saved:
         storage.save_camera(saved[0], "auto", name=saved[1])
@@ -332,8 +344,9 @@ def test_missing_saved_camera_switches_to_the_first_working_one_and_says_so(monk
 
 
 def test_a_camera_that_moved_is_followed_by_name(monkeypatch):
-    app = start_app(monkeypatch, [WEBCAM, CameraInfo(1, "DroidCam Source")],
-                    saved=(2, "DroidCam Source"))
+    app = start_app(
+        monkeypatch, [WEBCAM, CameraInfo(1, "DroidCam Source")], saved=(2, "DroidCam Source")
+    )
     assert app.settings_screen.camera_index == 1 and app.menu.message == ""
     assert storage.load_camera() == (1, "auto")
     pygame.quit()
@@ -363,7 +376,7 @@ def test_entering_settings_scans_again_and_the_camera_stays_open(monkeypatch):
     app.camera_preview = app.settings_screen.preview = shown
     for _ in range(5):
         app.handle_event(key(pygame.K_DOWN))
-    app.handle_event(key(pygame.K_RETURN))                         # Settings
+    app.handle_event(key(pygame.K_RETURN))  # Settings
     assert app.state == app_module.SETTINGS and app.scanner.scanning is not None
     app.scanner.wait()
     app.update(0.016)
@@ -403,7 +416,7 @@ def test_rescan_button_finds_a_camera_that_was_plugged_in(monkeypatch):
     app.update(0.016)
     app.state = app_module.SETTINGS
     assert [c.name for c in app.settings_screen.cameras] == ["Integrated Webcam"]
-    found.append(OBS)                                              # plug in another camera
+    found.append(OBS)  # plug in another camera
     screen = app.settings_screen
     screen.index = [r.label for r in screen.rows].index("Rescan cameras")
     app.handle_event(key(pygame.K_RETURN))

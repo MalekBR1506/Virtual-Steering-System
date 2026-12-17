@@ -3,10 +3,10 @@ import math
 import pygame
 import pytest
 
+from virtual_steering.datatypes import Hands
 from virtual_steering.game import app as app_module
 from virtual_steering.game import screens, storage
 from virtual_steering.steering.angle import SteeringController, hand_distance, steering_angle
-from virtual_steering.steering.controls import Controls
 from virtual_steering.steering.calibration import (
     HOLD_STILL,
     SHOW_HANDS,
@@ -15,7 +15,7 @@ from virtual_steering.steering.calibration import (
     Calibration,
     Calibrator,
 )
-from virtual_steering.tracking.hand_tracker import Hands
+from virtual_steering.steering.controls import Controls
 from virtual_steering.tracking.framing import NO_HANDS, Framing
 from virtual_steering.tracking.pipeline import Stats
 
@@ -77,12 +77,12 @@ def test_hands_too_close_do_not_count():
 def test_neutral_angle_becomes_straight():
     controller = SteeringController(alpha=1.0)
     tilted = hands_at(8)
-    assert controller.update(tilted.left, tilted.right) > 0     # without calibration: steers
+    assert controller.update(tilted.left, tilted.right) > 0  # without calibration: steers
     controller.set_calibration(Calibration(neutral_angle=8, hand_distance=0.5))
     assert controller.update(tilted.left, tilted.right) == 0
     assert controller.angle == pytest.approx(0, abs=0.01)
     more = hands_at(28)
-    assert controller.update(more.left, more.right) > 0.25       # tilting further still steers
+    assert controller.update(more.left, more.right) > 0.25  # tilting further still steers
     assert controller.angle == pytest.approx(20, abs=0.1)
     left = hands_at(-12)
     assert controller.update(left.left, left.right) < 0
@@ -92,10 +92,10 @@ def test_dead_zone_adapts_to_the_hand_distance():
     controller = SteeringController()
     controller.set_calibration(Calibration(0, 0.5))
     assert controller.dead_zone_for(0.5) == pytest.approx(controller.dead_zone)
-    assert controller.dead_zone_for(0.25) > controller.dead_zone     # closer: wider
-    assert controller.dead_zone_for(1.0) < controller.dead_zone      # further apart: narrower
+    assert controller.dead_zone_for(0.25) > controller.dead_zone  # closer: wider
+    assert controller.dead_zone_for(1.0) < controller.dead_zone  # further apart: narrower
     assert controller.dead_zone_for(0.01) <= controller.dead_zone * 1.5
-    assert SteeringController().dead_zone_for(0.3) == controller.dead_zone   # not calibrated
+    assert SteeringController().dead_zone_for(0.3) == controller.dead_zone  # not calibrated
 
 
 def test_calibration_is_saved_and_loaded():
@@ -104,9 +104,16 @@ def test_calibration_is_saved_and_loaded():
     assert loaded == Calibration(3.5, 0.42)
 
 
-@pytest.mark.parametrize("data", [None, {}, {"neutral_angle": "x", "hand_distance": 1},
-                                  {"neutral_angle": 90, "hand_distance": 0.4},
-                                  {"neutral_angle": 1, "hand_distance": 0}])
+@pytest.mark.parametrize(
+    "data",
+    [
+        None,
+        {},
+        {"neutral_angle": "x", "hand_distance": 1},
+        {"neutral_angle": 90, "hand_distance": 0.4},
+        {"neutral_angle": 1, "hand_distance": 0},
+    ],
+)
 def test_bad_saved_calibration_is_ignored(data):
     assert Calibration.from_dict(data) is None
 
@@ -159,7 +166,7 @@ def key(k):
 
 def test_start_shows_calibration_then_the_countdown(fake_camera):
     app = app_module.App()
-    app.handle_event(key(pygame.K_RETURN))               # Start
+    app.handle_event(key(pygame.K_RETURN))  # Start
     assert app.state == app_module.CALIBRATE and fake_camera.large_preview
     for _ in range(100):
         app.update(1 / 30)
@@ -167,14 +174,14 @@ def test_start_shows_calibration_then_the_countdown(fake_camera):
     assert app.state == app_module.COUNTDOWN
     assert app.calibration.neutral_angle == pytest.approx(5, abs=0.1)
     assert fake_camera.calibration == app.calibration and not fake_camera.large_preview
-    assert storage.load_calibration() == app.calibration     # saved for next time
+    assert storage.load_calibration() == app.calibration  # saved for next time
     pygame.quit()
 
 
 def test_recalibrate_from_the_menu_returns_to_the_menu(fake_camera):
     app = app_module.App()
     for _ in range(3):
-        app.handle_event(key(pygame.K_DOWN))             # Recalibrate
+        app.handle_event(key(pygame.K_DOWN))  # Recalibrate
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.CALIBRATE
     for _ in range(100):
@@ -188,7 +195,7 @@ def test_recalibrate_from_the_menu_returns_to_the_menu(fake_camera):
 def test_escape_leaves_calibration_and_enter_skips_only_with_a_saved_one(fake_camera):
     app = app_module.App()
     app.handle_event(key(pygame.K_RETURN))
-    app.handle_event(key(pygame.K_RETURN))               # nothing saved yet: cannot skip
+    app.handle_event(key(pygame.K_RETURN))  # nothing saved yet: cannot skip
     assert app.state == app_module.CALIBRATE
     app.handle_event(key(pygame.K_ESCAPE))
     assert app.state == app_module.MENU
@@ -196,7 +203,7 @@ def test_escape_leaves_calibration_and_enter_skips_only_with_a_saved_one(fake_ca
     storage.save_calibration(Calibration(2, 0.4))
     app = app_module.App()
     app.handle_event(key(pygame.K_RETURN))
-    app.handle_event(key(pygame.K_RETURN))               # skip: uses the saved calibration
+    app.handle_event(key(pygame.K_RETURN))  # skip: uses the saved calibration
     assert app.state == app_module.COUNTDOWN
     assert fake_camera.calibration == Calibration(2, 0.4)
     pygame.quit()
@@ -216,6 +223,7 @@ def test_calibration_screen_draws_in_every_stage():
     pygame.init()
     surface = pygame.display.set_mode((960, 720))
     from virtual_steering.game.theme import Fonts
+
     screen = screens.CalibrationScreen(Fonts(), screens.Backdrop())
     c = Calibrator()
     for hands in (None, hands_at(0), hands_at(0)):

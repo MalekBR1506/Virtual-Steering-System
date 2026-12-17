@@ -1,5 +1,6 @@
 import pytest
 
+from virtual_steering.datatypes import Hands
 from virtual_steering.game.game import Game
 from virtual_steering.steering.calibration import Calibration, Calibrator
 from virtual_steering.steering.controls import ControlMapper
@@ -16,7 +17,6 @@ from virtual_steering.steering.throttle import (
     is_braking,
     throttle_from_offset,
 )
-from virtual_steering.tracking.hand_tracker import Hands
 
 TIPS, PIPS = (8, 12, 16, 20), (6, 10, 14, 18)
 
@@ -30,11 +30,11 @@ def make_hand(cx, cy, extended=False):
 
 
 def fists(height, extended=False):
-    return Hands(left=make_hand(0.25, height, extended),
-                 right=make_hand(0.75, height, extended))
+    return Hands(left=make_hand(0.25, height, extended), right=make_hand(0.75, height, extended))
 
 
 # --- the height -> throttle mapping ----------------------------------------------------------
+
 
 def test_neutral_height_holds_the_speed_inside_the_dead_zone():
     for offset in (0.0, DEAD_ZONE, -DEAD_ZONE, DEAD_ZONE / 2):
@@ -46,7 +46,7 @@ def test_raising_the_hands_accelerates_in_proportion_up_to_full_throttle():
     assert values == sorted(values)
     assert 0 < values[0] < values[-1] == 1.0
     mid = (DEAD_ZONE + FULL_UP) / 2
-    assert throttle_from_offset(mid) == pytest.approx(0.5)             # proportional
+    assert throttle_from_offset(mid) == pytest.approx(0.5)  # proportional
     assert throttle_from_offset(FULL_UP) == pytest.approx(1.0)
 
 
@@ -65,6 +65,7 @@ def test_brake_value_is_minus_one_and_only_that_counts_as_braking():
 
 # --- the controller: smoothing, calibration, distance -----------------------------------------
 
+
 def hands_at(height):
     h = fists(height)
     return h.left, h.right
@@ -79,9 +80,9 @@ def test_controller_uses_the_calibrated_neutral_height():
     controller = ThrottleController()
     controller.set_calibration(Calibration(0, 0.5, neutral_height=0.62))
     for _ in range(30):
-        assert controller.update(*hands_at(0.62)) == 0.0            # at neutral: hold
+        assert controller.update(*hands_at(0.62)) == 0.0  # at neutral: hold
     for _ in range(30):
-        up = controller.update(*hands_at(0.62 - 0.2))                # raised well above it
+        up = controller.update(*hands_at(0.62 - 0.2))  # raised well above it
     assert up == pytest.approx(1.0, abs=0.01)
     for _ in range(30):
         down = controller.update(*hands_at(0.62 + 0.2))
@@ -92,8 +93,8 @@ def test_smoothing_stops_a_sudden_jump_but_settles():
     controller = ThrottleController()
     for _ in range(20):
         controller.update(*hands_at(0.5))
-    first = controller.update(*hands_at(0.25))                       # hands jump up
-    assert 0 < first < 1.0                                            # not instantly full
+    first = controller.update(*hands_at(0.25))  # hands jump up
+    assert 0 < first < 1.0  # not instantly full
     for _ in range(30):
         last = controller.update(*hands_at(0.25))
     assert last == pytest.approx(1.0, abs=0.01)
@@ -109,7 +110,7 @@ def test_small_tremors_around_neutral_do_nothing():
 
 def test_zones_widen_when_the_hands_are_nearer_than_at_calibration():
     controller = ThrottleController()
-    assert controller.scale_for(0.5) == 1.0                           # no calibration yet
+    assert controller.scale_for(0.5) == 1.0  # no calibration yet
     controller.set_calibration(Calibration(0, 0.4, 0.5))
     assert controller.scale_for(0.4) == 1.0
     assert controller.scale_for(0.6) > 1.0 > controller.scale_for(0.3)
@@ -117,6 +118,7 @@ def test_zones_widen_when_the_hands_are_nearer_than_at_calibration():
 
 
 # --- the mapper: gestures decide, height sets the amount -------------------------------------
+
 
 def mapper():
     m = ControlMapper(lost_after=3)
@@ -152,7 +154,7 @@ def test_from_brake_back_to_fists_starts_fresh_at_the_hands_height():
 
 def test_hands_visible_but_not_gripping_coast_down():
     half = Hands(left=make_hand(0.25, 0.5), right=make_hand(0.75, 0.5))
-    for hand in (half.left, half.right):          # two fingers out: an in-between pose
+    for hand in (half.left, half.right):  # two fingers out: an in-between pose
         hand[8], hand[12] = (hand[8][0], 0.2), (hand[12][0], 0.2)
         hand[6], hand[10] = (hand[6][0], 0.45), (hand[10][0], 0.45)
     c = settle(mapper(), half)
@@ -160,6 +162,7 @@ def test_hands_visible_but_not_gripping_coast_down():
 
 
 # --- calibration saves the neutral height -----------------------------------------------------
+
 
 def level_hands(height, angle_offset=0.0):
     return Hands(left=make_hand(0.25, height), right=make_hand(0.75, height + angle_offset))
@@ -184,16 +187,19 @@ def test_neutral_height_is_saved_and_old_saves_without_it_are_ignored():
     saved = Calibration(2.0, 0.4, 0.55)
     assert Calibration.from_dict(saved.to_dict()) == saved
     assert Calibration.from_dict({"neutral_angle": 2.0, "hand_distance": 0.4}) is None
-    assert Calibration.from_dict({"neutral_angle": 2.0, "hand_distance": 0.4,
-                                  "neutral_height": 1.5}) is None
+    assert (
+        Calibration.from_dict({"neutral_angle": 2.0, "hand_distance": 0.4, "neutral_height": 1.5})
+        is None
+    )
 
 
 # --- keyboard: Up and Down work like raising and lowering the hands --------------------------
 
+
 def test_keyboard_up_ramps_the_throttle_up_and_release_returns_to_hold():
     keys = KeyboardThrottle()
     values = [keys.update(1 / 60, True, False) for _ in range(60)]
-    assert values == sorted(values) and values[0] < 0.1 and values[-1] == 1.0   # gradual
+    assert values == sorted(values) and values[0] < 0.1 and values[-1] == 1.0  # gradual
     back = [keys.update(1 / 60, False, False) for _ in range(60)]
     assert back == sorted(back, reverse=True) and back[-1] == 0.0
 
@@ -216,6 +222,7 @@ def test_keyboard_both_keys_cancel_and_reset_clears():
 
 # --- what the game does with it ---------------------------------------------------------------
 
+
 def run_game(throttle, seconds=2.0, speed=400.0):
     game = Game()
     game.traffic.clear()
@@ -235,5 +242,5 @@ def test_hold_keeps_speed_raise_accelerates_lower_slows_gently_brake_is_hard():
     braked = run_game(BRAKE)
     assert held == pytest.approx(start)
     assert faster > half > held > slower > braked
-    assert start - slower < start - braked                 # gentler than the brake
-    assert start - slower < 0.5 * start                     # and gentle even over two seconds
+    assert start - slower < start - braked  # gentler than the brake
+    assert start - slower < 0.5 * start  # and gentle even over two seconds

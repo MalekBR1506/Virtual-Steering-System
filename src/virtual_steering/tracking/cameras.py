@@ -3,46 +3,50 @@
 Opening a camera can take a while (and a missing one is slow to fail), so scanning runs in a
 background thread. The choice of camera (`choose_camera`) is plain logic that needs no webcam.
 """
+
+from __future__ import annotations
+
 import sys
 import threading
 import time
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 
 import cv2
 
-MAX_INDEX = 10          # indices 0..9 are tried
+MAX_INDEX = 10  # indices 0..9 are tried
 
 
 @dataclass(frozen=True)
 class CameraInfo:
     index: int
-    name: str           # the device name, or "Camera N" when Windows does not tell us
+    name: str  # the device name, or "Camera N" when Windows does not tell us
 
 
-def fallback_name(index):
+def fallback_name(index: int) -> str:
     return f"Camera {index}"
 
 
-def device_names():
+def device_names() -> list[str]:
     """The DirectShow device names in the order OpenCV numbers them, or [] if unavailable."""
     if not sys.platform.startswith("win"):
         return []
     try:
         import comtypes
         from pygrabber.dshow_graph import FilterGraph
-    except Exception:       # pygrabber is optional
+    except Exception:  # pygrabber is optional
         return []
     try:
-        comtypes.CoInitialize()          # COM must be set up in every thread that uses it
+        comtypes.CoInitialize()  # COM must be set up in every thread that uses it
     except OSError:
         pass
     try:
         return [str(name) for name in FilterGraph().get_input_devices()]
-    except Exception:       # a driver or COM problem: just fall back to "Camera N"
+    except Exception:  # a driver or COM problem: just fall back to "Camera N"
         return []
 
 
-def opens(index, backend=None):
+def opens(index: int, backend: int | None = None) -> bool:
     """True if camera `index` can be opened right now."""
     capture = cv2.VideoCapture(index, backend) if backend else _open_default(index)
     try:
@@ -51,7 +55,7 @@ def opens(index, backend=None):
         capture.release()
 
 
-def _open_default(index):
+def _open_default(index: int) -> cv2.VideoCapture:
     if sys.platform.startswith("win"):
         capture = cv2.VideoCapture(index, cv2.CAP_DSHOW)
         if capture.isOpened():
@@ -60,7 +64,13 @@ def _open_default(index):
     return cv2.VideoCapture(index)
 
 
-def scan(opener=None, names=None, max_index=MAX_INDEX, on_found=None, skip=()):
+def scan(
+    opener: Callable[[int], bool] | None = None,
+    names: Callable[[], list[str]] | None = None,
+    max_index: int = MAX_INDEX,
+    on_found: Callable[[CameraInfo], None] | None = None,
+    skip: Collection[int] = (),
+) -> list[CameraInfo]:
     """Return the cameras that open, with their names.
 
     When Windows gave us the device names, only that many indices are tried; without names the
@@ -68,7 +78,7 @@ def scan(opener=None, names=None, max_index=MAX_INDEX, on_found=None, skip=()):
     this app: they are listed without being probed again. `on_found` is called with each
     camera as it is found.
     """
-    opener = opener or opens                 # looked up now, so tests can replace them
+    opener = opener or opens  # looked up now, so tests can replace them
     known = list(names() if names else device_names())
     count = len(known) if known else max_index
     found = []
@@ -85,7 +95,9 @@ def scan(opener=None, names=None, max_index=MAX_INDEX, on_found=None, skip=()):
     return found
 
 
-def choose_camera(saved_index, saved_name, cameras):
+def choose_camera(
+    saved_index: int, saved_name: str, cameras: list[CameraInfo]
+) -> tuple[CameraInfo | None, str | None]:
     """Pick the camera to use: the saved one if it still exists, else the first that works.
 
     Returns (camera or None, message or None). The saved camera is found by name first, because
@@ -110,16 +122,16 @@ def choose_camera(saved_index, saved_name, cameras):
 class CameraScanner:
     """Runs `scan` in a background thread. Poll `done` and read `cameras`."""
 
-    def __init__(self, scan_function=None):
+    def __init__(self, scan_function: Callable[[], list[CameraInfo]] | None = None) -> None:
         self.scan_function = scan_function or (lambda: scan())
-        self.cameras = []
+        self.cameras: list[CameraInfo] = []
         self.scanning = False
-        self.finished = False      # True once a scan has completed
-        self.generation = 0        # increases every time a scan completes
-        self._thread = None
+        self.finished = False  # True once a scan has completed
+        self.generation = 0  # increases every time a scan completes
+        self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
 
-    def start(self):
+    def start(self) -> bool:
         """Begin a scan unless one is running. Returns True if one was started."""
         with self._lock:
             if self.scanning:
@@ -129,7 +141,7 @@ class CameraScanner:
         self._thread.start()
         return True
 
-    def _run(self):
+    def _run(self) -> None:
         try:
             found = self.scan_function()
         except Exception:
@@ -140,7 +152,7 @@ class CameraScanner:
             self.finished = True
             self.generation += 1
 
-    def wait(self, timeout=10.0):
+    def wait(self, timeout: float = 10.0) -> bool:
         """Block until the running scan ends (used by tests)."""
         deadline = time.time() + timeout
         while self.scanning and time.time() < deadline:

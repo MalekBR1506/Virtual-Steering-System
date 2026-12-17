@@ -87,19 +87,23 @@ def test_throttle_bar_is_drawn_inside_the_hud_bar():
 
 def test_text_and_wheel_pictures_are_reused_between_frames():
     from virtual_steering.game import hud, theme
+
     fonts = Fonts()
-    assert theme.render_text(fonts.small, "SCORE", theme.TEXT) is \
-        theme.render_text(fonts.small, "SCORE", theme.TEXT)
-    assert theme.render_text(fonts.small, "SCORE", theme.TEXT) is not \
-        theme.render_text(fonts.small, "SCORE", theme.BAD)
+    assert theme.render_text(fonts.small, "SCORE", theme.TEXT) is theme.render_text(
+        fonts.small, "SCORE", theme.TEXT
+    )
+    assert theme.render_text(fonts.small, "SCORE", theme.TEXT) is not theme.render_text(
+        fonts.small, "SCORE", theme.BAD
+    )
     surface = make_surface()
     hud.draw_wheel(surface, (100, 100), 46, 10.2)
-    hud.draw_wheel(surface, (100, 100), 46, 9.8)             # the same whole degree
+    hud.draw_wheel(surface, (100, 100), 46, 9.8)  # the same whole degree
     assert (46, 10) in hud._wheels and len(hud._wheels) >= 1
 
 
 def test_the_caches_start_over_when_full():
     from virtual_steering.game import theme
+
     fonts = Fonts()
     for i in range(theme.CACHE_LIMIT + 5):
         theme.render_text(fonts.small, f"text {i}", theme.TEXT)

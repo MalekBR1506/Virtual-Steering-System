@@ -40,6 +40,7 @@ def test_hands_line_follows_the_wheel_angle():
     inner, outer = wheel.spokes[0]
     dx, dy = outer[0] - 100, outer[1] - 100
     import math
+
     assert math.degrees(math.atan2(dy, dx)) == pytest.approx(20)
 
 

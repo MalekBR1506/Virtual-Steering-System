@@ -8,6 +8,6 @@
 1.
 
 ## Checklist
-- [ ] flake8 passes
+- [ ] ruff, black and mypy pass
 - [ ] Tests pass and new logic is covered
 - [ ] README / CHANGELOG updated if needed

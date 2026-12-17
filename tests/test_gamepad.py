@@ -8,8 +8,8 @@ from virtual_steering.gamepad.output import GamepadOutput, GamepadUnavailable, m
 from virtual_steering.gamepad.preview import BAR_HEIGHT, WIDTH, compose
 from virtual_steering.steering.calibration import Calibration
 from virtual_steering.steering.controls import Controls
-from virtual_steering.tracking.pipeline import Stats
 from virtual_steering.tracking.framing import NO_HANDS, Framing
+from virtual_steering.tracking.pipeline import Stats
 
 
 def test_mapping_steering_drive_and_brake():
@@ -58,7 +58,7 @@ def test_output_starts_released_and_close_unplugs():
     assert ("stick", 0.0, 0.0) in pad.calls and ("rt", 0.0) in pad.calls
     out.close()
     assert pad.calls[-2:] == ["reset", "update"]
-    out.close()                                  # closing twice is harmless
+    out.close()  # closing twice is harmless
     assert pad.calls.count("reset") == 1
 
 
@@ -69,6 +69,7 @@ def test_missing_driver_or_library_gives_a_helpful_error(monkeypatch):
 
     monkeypatch.setattr(output.sys, "platform", "win32")
     import builtins
+
     real_import = builtins.__import__
 
     def no_vgamepad(name, *args, **kwargs):
@@ -84,6 +85,7 @@ def test_missing_driver_or_library_gives_a_helpful_error(monkeypatch):
 def test_driver_error_mentions_vigembus(monkeypatch):
     import sys
     import types
+
     fake = types.ModuleType("vgamepad")
 
     def broken():
@@ -98,6 +100,7 @@ def test_driver_error_mentions_vigembus(monkeypatch):
 
 def test_preview_picture_has_the_expected_size_with_and_without_a_frame():
     import numpy as np
+
     frame = np.full((180, 240, 3), 128, np.uint8)
     assert compose(frame, (0.5, 0.2, 0.9), "DRIVE").shape == (180 + BAR_HEIGHT, WIDTH, 3)
     assert compose(None, (0, 0, 0), "NO HANDS").shape == (180 + BAR_HEIGHT, WIDTH, 3)
@@ -159,10 +162,10 @@ def key(k):
 def open_gamepad_mode():
     app = app_module.App()
     for _ in range(4):
-        app.handle_event(key(pygame.K_DOWN))             # Control a PC game
+        app.handle_event(key(pygame.K_DOWN))  # Control a PC game
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.CALIBRATE
-    app.handle_event(key(pygame.K_RETURN))               # skip: use the saved calibration
+    app.handle_event(key(pygame.K_RETURN))  # skip: use the saved calibration
     return app
 
 
@@ -220,6 +223,7 @@ def test_gamepad_screen_draws_all_states():
     pygame.init()
     surface = pygame.display.set_mode((960, 720))
     from virtual_steering.game.theme import Fonts
+
     screen = screens.GamepadScreen(Fonts(), screens.Backdrop())
     for state in ((0, 0, 0), (-1, 1, 0), (0.6, 0, 1)):
         screen.update(0.016)

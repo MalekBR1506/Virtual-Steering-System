@@ -1,5 +1,7 @@
 """The screens of the app and the actions of its in-game buttons."""
 
+from __future__ import annotations
+
 MENU = "menu"
 HOWTO = "howto"
 CALIBRATE = "calibrate"

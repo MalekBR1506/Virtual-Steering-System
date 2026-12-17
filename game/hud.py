@@ -34,8 +34,24 @@ def throttle_levels(game):
     return game.pedal, physics.hold_pedal(game.speed_ratio), braking
 
 
+_wheels = {}
+
+
 def draw_wheel(surface, center, radius, angle_deg):
-    """Draw an anti-aliased steering wheel turned angle_deg degrees clockwise."""
+    """Draw an anti-aliased steering wheel turned angle_deg degrees clockwise.
+
+    The picture is made once per whole degree and reused.
+    """
+    key = (radius, round(angle_deg))
+    small = _wheels.get(key)
+    if small is None:
+        if len(_wheels) > 600:
+            _wheels.clear()
+        small = _wheels[key] = _render_wheel(radius, key[1])
+    surface.blit(small, small.get_rect(center=center))
+
+
+def _render_wheel(radius, angle_deg):
     scale = 3  # draw large, then shrink for smooth edges
     size = int(radius * 2 * scale + 12 * scale)
     layer = pygame.Surface((size, size), pygame.SRCALPHA)
@@ -57,8 +73,7 @@ def draw_wheel(surface, center, radius, angle_deg):
     pygame.draw.circle(layer, theme.ACCENT, mid, wheel.hub_radius, max(2, scale))
     pygame.draw.circle(layer, (200, 202, 212), mid, wheel.hub_radius * 0.3)
     pygame.draw.line(layer, (235, 60, 60), wheel.marker[0], wheel.marker[1], int(rim * 0.8))
-    small = pygame.transform.smoothscale(layer, (size // scale, size // scale))
-    surface.blit(small, small.get_rect(center=center))
+    return pygame.transform.smoothscale(layer, (size // scale, size // scale))
 
 
 class Hud:

@@ -28,18 +28,39 @@ class Fonts:
         self.title = make(68)
 
 
+_panels = {}
+_texts = {}
+CACHE_LIMIT = 600      # surfaces kept per cache; the cache starts over when it is full
+
+
 def draw_panel(surface, rect, radius=12):
-    """Translucent rounded panel."""
+    """Translucent rounded panel (the picture is kept for the next frame)."""
     rect = pygame.Rect(rect)
-    layer = pygame.Surface(rect.size, pygame.SRCALPHA)
-    pygame.draw.rect(layer, PANEL, layer.get_rect(), border_radius=radius)
-    pygame.draw.rect(layer, PANEL_BORDER, layer.get_rect(), 1, border_radius=radius)
+    key = (rect.size, radius)
+    layer = _panels.get(key)
+    if layer is None:
+        if len(_panels) >= CACHE_LIMIT:
+            _panels.clear()
+        layer = _panels[key] = pygame.Surface(rect.size, pygame.SRCALPHA)
+        pygame.draw.rect(layer, PANEL, layer.get_rect(), border_radius=radius)
+        pygame.draw.rect(layer, PANEL_BORDER, layer.get_rect(), 1, border_radius=radius)
     surface.blit(layer, rect.topleft)
+
+
+def render_text(font, text, color):
+    """The text as a surface. Rendering is slow and the HUD repeats the same words every frame."""
+    key = (id(font), text, tuple(color))
+    image = _texts.get(key)
+    if image is None:
+        if len(_texts) >= CACHE_LIMIT:
+            _texts.clear()
+        image = _texts[key] = font.render(text, True, color)
+    return image
 
 
 def draw_text(surface, font, text, color, pos, anchor="topleft"):
     """Render text and place it by the given anchor (a pygame Rect attribute)."""
-    image = font.render(text, True, color)
+    image = render_text(font, text, color)
     rect = image.get_rect(**{anchor: pos})
     surface.blit(image, rect)
     return rect

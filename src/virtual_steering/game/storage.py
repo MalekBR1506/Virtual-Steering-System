@@ -50,6 +50,7 @@ def load_best(path: Path | str | None = None) -> int:
 
 
 def save_best(best: int, path: Path | str | None = None) -> None:
+    """Save the best score."""
     update_data(path, best=int(best))
 
 
@@ -62,14 +63,17 @@ def load_calibration(path: Path | str | None = None) -> Calibration | None:
 
 
 def save_calibration(calibration: Calibration, path: Path | str | None = None) -> None:
+    """Save the calibration."""
     update_data(path, calibration=calibration.to_dict())
 
 
 def load_muted(path: Path | str | None = None) -> bool:
+    """Whether the sound was left off."""
     return bool(load_data(path).get("muted", False))
 
 
 def save_muted(muted: bool, path: Path | str | None = None) -> None:
+    """Save whether the sound is off."""
     update_data(path, muted=bool(muted))
 
 
@@ -96,6 +100,7 @@ def save_camera(
     path: Path | str | None = None,
     name: str = "",
 ) -> None:
+    """Save the camera index, resolution and device name."""
     update_data(path, camera_index=int(index), resolution=str(resolution), camera_name=str(name))
 
 
@@ -108,6 +113,7 @@ def load_volume(path: Path | str | None = None, default: float = 0.7) -> float:
 
 
 def save_volume(volume: float, path: Path | str | None = None) -> None:
+    """Save the master volume (0..1)."""
     update_data(path, volume=round(float(volume), 2))
 
 
@@ -118,6 +124,7 @@ def load_performance(path: Path | str | None = None) -> str:
 
 
 def save_performance(name: str, path: Path | str | None = None) -> None:
+    """Save the performance level name."""
     update_data(path, performance=str(name))
 
 
@@ -128,4 +135,5 @@ def load_difficulty(path: Path | str | None = None) -> str:
 
 
 def save_difficulty(name: str, path: Path | str | None = None) -> None:
+    """Save the difficulty name."""
     update_data(path, difficulty=str(name))

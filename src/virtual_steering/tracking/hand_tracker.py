@@ -41,6 +41,8 @@ HAND_CONNECTIONS = [
 
 
 class HandTracker:
+    """MediaPipe's hand landmarker, set up for two hands in live video."""
+
     def __init__(self, max_hands: int = 2) -> None:
         options = vision.HandLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(ensure_model())),
@@ -67,6 +69,7 @@ class HandTracker:
         return found
 
     def close(self) -> None:
+        """Release the model."""
         self._landmarker.close()
 
 

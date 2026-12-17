@@ -18,6 +18,7 @@ class Car:
 
     @property
     def rect(self) -> Rect:
+        """The car's rectangle on screen."""
         return pygame.Rect(int(self.x - s.CAR_WIDTH / 2), int(self.y), s.CAR_WIDTH, s.CAR_HEIGHT)
 
     def draw(self, surface: pygame.Surface, tilt: float = 0.0) -> None:

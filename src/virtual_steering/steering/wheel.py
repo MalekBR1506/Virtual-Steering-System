@@ -15,6 +15,8 @@ MARKER_ANGLE = 270  # top of the wheel (12 o'clock mark)
 
 @dataclass
 class Wheel:
+    """The geometry of the steering wheel drawn between the hands."""
+
     center: Point
     radius: float  # outer edge of the rim
     rim_width: float

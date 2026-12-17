@@ -48,6 +48,8 @@ def approach(value: float, target: float, rate: float, dt: float) -> float:
 
 
 class Sounds:
+    """All game sounds. Silent (but safe to call) when there is no audio device."""
+
     def __init__(self, muted: bool = False, volume: float = DEFAULT_VOLUME) -> None:
         self.enabled = False
         self.muted = muted
@@ -112,17 +114,18 @@ class Sounds:
     def _make_music(self) -> None:
         self.music_data = synth.music_loop()
 
-    # --- volume and mute ---------------------------------------------------------
-
     @property
     def master(self) -> float:
+        """The volume actually sent to the mixer."""
         return self.volume * MASTER_CAP
 
     def set_volume(self, volume: int | float) -> None:
+        """Set the master volume, 0..1."""
         self.volume = min(1.0, max(0.0, volume))
         self.apply_volume()
 
     def apply_volume(self) -> None:
+        """Push the volume to every sound and channel."""
         if not self.enabled:
             return
         for name, level in (("tick", 0.8), ("go", 0.8), ("crash", 1.0), ("whoosh", 1.0)):
@@ -132,12 +135,14 @@ class Sounds:
         self.channels[WIND].set_volume(self.wind_level * self.master)
 
     def play(self, name: str, volume: float = 1.0) -> None:
+        """Play a one-shot sound by name."""
         sound = self.sounds.get(name)
         if sound and not self.muted:
             sound.set_volume(volume * self.master)
             sound.play()
 
     def set_muted(self, muted: bool) -> None:
+        """Mute or unmute everything."""
         self.muted = muted
         if not self.enabled:
             return
@@ -149,17 +154,18 @@ class Sounds:
             self._start_music()
 
     def toggle_mute(self) -> bool:
+        """Flip the mute state and return the new one."""
         self.set_muted(not self.muted)
         return self.muted
 
-    # --- engine ------------------------------------------------------------------
-
     @property
     def rpm(self) -> float:
+        """Engine revs, 0..1."""
         return self.drivetrain.rpm
 
     @property
     def gear(self) -> int:
+        """The current gear."""
         return self.drivetrain.gear
 
     def update_engine(
@@ -188,8 +194,6 @@ class Sounds:
             self.channels[ENGINE].fadeout(FADE_MS)
             if self.engine is not None:
                 self.engine = EngineAudio(self.engine.loops)
-
-    # --- brakes and tyres ------------------------------------------------------------
 
     def update_brakes(self, braking: bool, speed_ratio: int | float, dt: float = 1 / 60) -> None:
         """Brake sounds. Light braking is only a faint hiss; the tyres squeal only when braking
@@ -233,8 +237,6 @@ class Sounds:
         if not channel.get_busy():
             channel.play(sound, loops=-1)
 
-    # --- wind and road noise ----------------------------------------------------------
-
     def update_wind(self, speed_ratio: int | float) -> None:
         """Light wind and road noise that grows with speed."""
         if not self.enabled:
@@ -252,8 +254,6 @@ class Sounds:
     def whoosh(self, closeness: int | float = 1.0) -> None:
         """A car goes past. `closeness` 0..1 makes it louder when it is faster or nearer."""
         self.play("whoosh", WHOOSH_VOLUME * min(1.0, max(0.15, closeness)))
-
-    # --- music ---------------------------------------------------------------------
 
     def set_music(self, wanted: bool) -> None:
         """Play (or stop) the looping menu music."""
@@ -279,6 +279,7 @@ class Sounds:
             channel.play(self.music_sound, loops=-1)
 
     def stop_all(self) -> None:
+        """Silence every sound."""
         self.music_wanted = False
         if self.enabled:
             for channel in self.channels:

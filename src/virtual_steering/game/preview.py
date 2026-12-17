@@ -35,6 +35,7 @@ def draw_preview(surface: Surface, rgb_frame: ndarray | None, margin: int = 10) 
 
 
 def status_color(current: Framing) -> tuple[int, int, int]:
+    """Green when the framing is good, red for a warning, yellow otherwise."""
     if current.good:
         return theme.GOOD
     return theme.BAD if current.warning else theme.WARN
@@ -67,4 +68,5 @@ def draw_status(
 
 
 def idle_framing() -> Framing:
+    """The framing to show when there is no camera picture."""
     return framing.Framing(framing.NO_HANDS)

@@ -22,6 +22,8 @@ GAME_OVER = "game_over"
 
 
 class Game:
+    """The rules of a race: speed, traffic, collisions and score."""
+
     def __init__(
         self, rng: random.Random | None = None, difficulty: modes.Difficulty = modes.NORMAL
     ) -> None:
@@ -31,6 +33,7 @@ class Game:
         self.reset()
 
     def reset(self) -> None:
+        """Start a new race (the best score is kept)."""
         self.state = PLAYING
         self.speed = s.START_SPEED
         self.elapsed = 0.0  # seconds of racing, which drives the difficulty ramp
@@ -93,18 +96,22 @@ class Game:
 
     @property
     def level(self) -> int:
+        """The difficulty level reached so far in this race."""
         return modes.level(self.difficulty, self.elapsed)
 
     @property
     def max_speed(self) -> float:
+        """Top speed right now; it rises during a race."""
         return self.difficulty.max_speed * self.strength
 
     @property
     def traffic_target(self) -> int:
+        """How many cars should be on the road right now."""
         return max(3, round(self.difficulty.traffic * (0.5 + 0.5 * self.strength)))
 
     @property
     def speed_ratio(self) -> float:
+        """Speed as a share of the current top speed, 0..1."""
         return self.speed / self.max_speed
 
     def _update_speed(self, dt: float, throttle: float, hands_lost: bool) -> None:
@@ -127,8 +134,6 @@ class Game:
         self.player.x += steer * s.LATERAL_SPEED * grip * dt
         half = s.CAR_WIDTH / 2 + 4
         self.player.x = max(s.ROAD_LEFT + half, min(s.ROAD_RIGHT - half, self.player.x))
-
-    # --- traffic -------------------------------------------------------------
 
     def screen_y(self, vehicle: Vehicle) -> float:
         """Where a vehicle is drawn: its gap to the player, so all is relative to us."""
@@ -195,15 +200,18 @@ class Game:
 
     @property
     def distance_m(self) -> float:
+        """Distance driven, in metres."""
         return self.dist * s.METERS_PER_PIXEL
 
     @property
     def speed_kmh(self) -> int:
+        """Speed as shown on the HUD."""
         return int(self.speed * s.SPEED_DISPLAY_FACTOR)
 
     def draw(
         self, surface: pygame.Surface, font: pygame.font.Font, big_font: pygame.font.Font
     ) -> None:
+        """Draw the road, traffic, car and HUD text."""
         self.road.draw(surface, self)
         if self.hands_lost and self.state == PLAYING:
             self._center_text(surface, big_font, "Hands lost", (255, 90, 90), 385)

@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Performance:
+    """A performance level: camera size, tracking size and road detail."""
+
     name: str
     camera: tuple[int, int]  # camera resolution used when the setting is "Auto"
     infer_width: int  # width of the frame given to hand tracking

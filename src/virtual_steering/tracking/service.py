@@ -21,11 +21,14 @@ class Controller(Protocol):
     camera_index: int
     tracking: bool
 
-    def get(self) -> tuple[Any, Frame | None]: ...
+    def get(self) -> tuple[Any, Frame | None]:
+        """The latest controls and the camera picture."""
 
-    def wait_opened(self, timeout: float = 5.0) -> bool: ...
+    def wait_opened(self, timeout: float = 5.0) -> bool:
+        """Wait until the camera is open (or failed)."""
 
-    def stop(self) -> None: ...
+    def stop(self) -> None:
+        """Stop and release the camera."""
 
 
 class CameraService:
@@ -43,13 +46,16 @@ class CameraService:
 
     @property
     def controller(self) -> Controller | None:
+        """The running controller, if any."""
         return self._controller
 
     @property
     def key(self) -> Hashable | None:
+        """The setup the running controller was started for."""
         return self._key
 
     def acquire(self, key: Hashable) -> Controller:
+        """The controller for `key`; it is restarted only if the key changed or it failed."""
         with self._lock:
             current = self._controller
             if current is not None and key == self._key and not getattr(current, "error", None):
@@ -74,6 +80,7 @@ class CameraService:
         return index
 
     def stop(self) -> None:
+        """Stop the controller."""
         with self._lock:
             self._stop_locked()
 
@@ -92,9 +99,11 @@ class ServicePreview:
         self._controller: Controller | None = None
 
     def show(self, index: int) -> None:
+        """Show the picture of camera `index`."""
         self._controller = self._use_camera()
 
     def stop(self) -> None:
+        """Stop showing the picture."""
         self._controller = None
 
     def get(self) -> tuple[Frame | None, bool]:

@@ -26,24 +26,30 @@ MESSAGES = {
 
 @dataclass
 class Framing:
+    """How well the hands sit in the picture."""
+
     status: str
     left_ok: bool = False  # the left hand is fully visible and not too close
     right_ok: bool = False
 
     @property
     def message(self) -> str:
+        """A short hint for the player."""
         return MESSAGES[self.status]
 
     @property
     def good(self) -> bool:
+        """True when the framing is fine."""
         return self.status == GOOD
 
     @property
     def warning(self) -> bool:
+        """True when a hand is at the edge or too close."""
         return self.status in (EDGE, CLOSE)
 
 
 def touches_edge(hand: list[tuple[float, float]], margin: float = EDGE_MARGIN) -> bool:
+    """True when any landmark is within `margin` of the picture edge."""
     return any(x < margin or x > 1 - margin or y < margin or y > 1 - margin for x, y in hand)
 
 
@@ -55,6 +61,7 @@ def hand_size(hand: list[tuple[float, float]], aspect: float) -> float:
 
 
 def hand_ok(hand: list[tuple[float, float]] | None, aspect: float) -> bool:
+    """True when a hand is found, inside the picture and not too large."""
     return hand is not None and not touches_edge(hand) and hand_size(hand, aspect) <= MAX_HAND_SIZE
 
 

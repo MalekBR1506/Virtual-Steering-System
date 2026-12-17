@@ -94,6 +94,7 @@ class Hud:
     def draw(
         self, surface: pygame.Surface, game: Game, angle: float, gesture: str, webcam_mode: bool
     ) -> None:
+        """Draw the score, speed, steering wheel and throttle bar."""
         target = max(-MAX_WHEEL_ANGLE, min(MAX_WHEEL_ANGLE, angle))
         self.wheel_angle += (target - self.wheel_angle) * 0.35
 

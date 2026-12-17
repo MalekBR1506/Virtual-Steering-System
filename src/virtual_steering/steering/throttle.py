@@ -32,6 +32,7 @@ SMOOTHING = 0.35  # 0..1, higher follows the hands faster
 
 
 def is_braking(throttle: float) -> bool:
+    """True when the throttle is at the brake value."""
     return throttle <= BRAKE
 
 
@@ -67,6 +68,7 @@ class ThrottleController:
         self._smoothed: float | None = None
 
     def set_calibration(self, calibration: Calibration) -> None:
+        """Use the calibrated neutral height."""
         self.neutral = calibration.neutral_height
         self.reference_distance = calibration.hand_distance
         self.reset()
@@ -78,6 +80,7 @@ class ThrottleController:
         return max(0.7, min(1.4, distance / self.reference_distance))
 
     def update(self, left: Landmarks, right: Landmarks) -> float:
+        """Return the throttle (-1..1) for the current hands."""
         raw = self.neutral - hands_height(left, right)  # above neutral is positive
         if self._smoothed is None:
             self._smoothed = raw
@@ -90,6 +93,7 @@ class ThrottleController:
         )
 
     def reset(self) -> None:
+        """Forget the smoothed height."""
         self._smoothed = None
         self.offset = 0.0
 
@@ -105,6 +109,7 @@ class KeyboardThrottle:
         self.height = 0.0  # -1 (lowest) .. 1 (highest)
 
     def update(self, dt: float, up: bool, down: bool) -> float:
+        """Move the imagined hand height with Up and Down; return the throttle."""
         if up and not down:
             self.height = min(1.0, self.height + self.RISE * dt)
         elif down and not up:
@@ -121,4 +126,5 @@ class KeyboardThrottle:
         return LIFT_MAX * self.height
 
     def reset(self) -> None:
+        """Put the imagined hands back at neutral."""
         self.height = 0.0

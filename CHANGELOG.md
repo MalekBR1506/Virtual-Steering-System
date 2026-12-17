@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Internal: full type hints, checked by mypy in strict mode; ruff (lint and import order) and black (formatting) replace flake8; all run in CI and as pre-commit hooks (`pre-commit install`).
+- Internal: docstrings on public modules, classes and functions; comments that only repeated the code were removed.
 - Internal: app.py is split into screen states, sound selection, player input, overlays and camera handling modules; UI timing and positions moved to settings.py; tracking and steering no longer depend on each other (the new runtime package joins them), checked by a test.
 - Project layout: the code lives in src/virtual_steering (tracking, steering, game, gamepad) with a single pyproject.toml. Start the game with `virtual-steering` or `python -m virtual_steering`; developer scripts moved to tools/. The hand landmarker model is downloaded to ~/.virtual-steering-system/models/.
 - Rendering: rendered text, panels and steering wheel pictures and fog colours are cached between frames, about 20% less time per frame (6 ms to 4.6 ms in the benchmark).

@@ -27,8 +27,10 @@ class Hands:
 
     @property
     def both(self) -> bool:
+        """True when both hands were found."""
         return self.left is not None and self.right is not None
 
     @property
     def any(self) -> bool:
+        """True when at least one hand was found."""
         return self.left is not None or self.right is not None

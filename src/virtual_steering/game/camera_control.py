@@ -45,6 +45,7 @@ class CameraControl:
         return self._scan(() if open_index is None else (open_index,))
 
     def rescan(self, screen: SettingsScreen) -> None:
+        """Forget the listed cameras and scan again."""
         screen.message = ""
         screen.cameras = []
         self.scanner.start()
@@ -78,4 +79,5 @@ class CameraControl:
         return warning
 
     def stop(self) -> None:
+        """Stop the camera and the scan."""
         self.service.stop()

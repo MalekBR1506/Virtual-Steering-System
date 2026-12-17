@@ -11,6 +11,8 @@ from virtual_steering.game import theme
 
 
 class Button:
+    """A button with a label that grows a little while selected."""
+
     def __init__(self, label: str, action: str, rect: tuple[int, int, int, int]) -> None:
         self.label = label
         self.action = action
@@ -19,10 +21,12 @@ class Button:
         self.pressed = False
 
     def update(self, dt: float, selected: bool) -> None:
+        """Animate the selection highlight."""
         target = 1.0 if selected else 0.0
         self.glow += (target - self.glow) * min(1.0, dt * 14)
 
     def draw(self, surface: Surface, font: Font) -> None:
+        """Draw the button."""
         rect = self.rect.copy()
         if self.pressed:
             rect = rect.inflate(-6, -4)
@@ -57,6 +61,7 @@ class Menu:
         self.index = 0
 
     def handle_event(self, event: Event) -> str | None:
+        """Move with the arrows or the mouse; return the action of the chosen button, or None."""
         if event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_DOWN, pygame.K_s, pygame.K_TAB):
                 self.index = (self.index + 1) % len(self.buttons)
@@ -83,10 +88,12 @@ class Menu:
         return None
 
     def update(self, dt: float) -> None:
+        """Animate the buttons."""
         for i, button in enumerate(self.buttons):
             button.update(dt, i == self.index)
 
     def draw(self, surface: Surface, font: Font) -> None:
+        """Draw the buttons."""
         for button in self.buttons:
             button.draw(surface, font)
 
@@ -98,6 +105,7 @@ class SoundButton:
         self.rect = pygame.Rect(rect)
 
     def hit(self, event: Event) -> bool:
+        """True when the event is a click on the button."""
         return (
             event.type == pygame.MOUSEBUTTONUP
             and event.button == 1
@@ -105,6 +113,7 @@ class SoundButton:
         )
 
     def draw(self, surface: Surface, muted: bool) -> None:
+        """Draw the speaker icon, crossed out when muted."""
         hover = self.rect.collidepoint(pygame.mouse.get_pos())
         layer = pygame.Surface(self.rect.size, pygame.SRCALPHA)
         pygame.draw.rect(

@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 @dataclass
 class Reading:
+    """What the player did this frame."""
+
     steer: float
     throttle: float
     hands_lost: bool
@@ -39,6 +41,7 @@ class PlayerInput:
         self.throttle = KeyboardThrottle()
 
     def reset(self) -> None:
+        """Forget the keyboard throttle."""
         self.throttle.reset()
 
     def read(self, controller: HandController | None, steer_now: float, dt: float) -> Reading:

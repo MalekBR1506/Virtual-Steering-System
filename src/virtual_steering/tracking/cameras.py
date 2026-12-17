@@ -19,11 +19,14 @@ MAX_INDEX = 10  # indices 0..9 are tried
 
 @dataclass(frozen=True)
 class CameraInfo:
+    """A camera that opened: its index and name."""
+
     index: int
     name: str  # the device name, or "Camera N" when Windows does not tell us
 
 
 def fallback_name(index: int) -> str:
+    """The name used when the device name is unknown."""
     return f"Camera {index}"
 
 

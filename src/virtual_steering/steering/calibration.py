@@ -35,11 +35,14 @@ DONE = "Done"
 
 @dataclass
 class Calibration:
+    """The player's neutral pose: wheel angle, hand distance and hand height."""
+
     neutral_angle: float = 0.0  # degrees; subtracted from the measured angle
     hand_distance: float = 0.0  # image heights; 0 means unknown
     neutral_height: float = 0.5  # hand height (0 top .. 1 bottom) that holds the speed
 
     def to_dict(self) -> dict[str, float]:
+        """The values as a dict, for saving."""
         return {
             "neutral_angle": self.neutral_angle,
             "hand_distance": self.hand_distance,
@@ -69,6 +72,7 @@ class Calibrator:
         self.reset()
 
     def reset(self) -> None:
+        """Start collecting again."""
         self.elapsed = 0.0
         self.angles: list[float] = []
         self.distances: list[float] = []
@@ -78,10 +82,12 @@ class Calibrator:
 
     @property
     def progress(self) -> float:
+        """How far the calibration is, 0..1."""
         return 1.0 if self.result else min(1.0, self.elapsed / self.hold)
 
     @property
     def done(self) -> bool:
+        """True once a calibration was computed."""
         return self.result is not None
 
     def update(self, hands: Hands | None, dt: float) -> float:

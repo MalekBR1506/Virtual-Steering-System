@@ -39,10 +39,12 @@ LARGE_PREVIEW_WIDTH = 400  # shown on the calibration screen
 
 
 def default_camera(index: int, resolution: tuple[int, int] | None = None) -> Webcam:
+    """Open a webcam (replaced in tests)."""
     return Webcam(index, resolution)
 
 
 def default_tracker() -> HandTracker:
+    """Create a hand tracker (replaced in tests)."""
     return HandTracker()
 
 
@@ -102,6 +104,7 @@ class HandController:
         return self._opened.wait(timeout)
 
     def stop(self) -> None:
+        """Stop the threads and release the camera."""
         self._running = False
         self.slot.close()
         for thread in self._threads:
@@ -130,6 +133,7 @@ class HandController:
         self.mapper.set_calibration(calibration)
 
     def stats(self) -> Stats:
+        """Current frame rates and latency."""
         with self._lock:
             return Stats(
                 capture_fps=self._capture_rate.rate(),
@@ -140,8 +144,6 @@ class HandController:
                 dropped=self.slot.dropped,
                 camera_size=self.camera_size,
             )
-
-    # --- threads -------------------------------------------------------------
 
     def _capture_loop(self) -> None:
         try:

@@ -12,6 +12,7 @@ from game import settings_screen, storage  # noqa: E402
 from game.preview import draw_preview, draw_status  # noqa: E402
 from steering.controls import Controls  # noqa: E402
 from tracking import framing  # noqa: E402
+from tracking.cameras import CameraInfo  # noqa: E402
 from tracking.controller import HandController  # noqa: E402
 from tracking.hand_tracker import Hands  # noqa: E402
 from tracking.webcam import Webcam, parse_resolution, resolution_text  # noqa: E402
@@ -246,13 +247,18 @@ def test_buttons_move_below_the_camera_picture():
 
 
 def test_settings_screen_changes_camera_and_resolution_and_saves(monkeypatch):
+    monkeypatch.setattr(app_module, "scan", lambda: [CameraInfo(0, "Integrated Webcam"),
+                                                     CameraInfo(1, "DroidCam Source")])
     app = app_module.App()
+    app.scanner.wait()
+    app.update(0.1)
     app.state = app_module.SETTINGS
-    app.handle_event(key(pygame.K_RIGHT))                # camera 1
+    app.handle_event(key(pygame.K_RIGHT))                # the second camera
     app.handle_event(key(pygame.K_DOWN))
     app.handle_event(key(pygame.K_RIGHT))                # resolution 1920x1080
     app.handle_event(key(pygame.K_RIGHT))                # 1280x720
     assert storage.load_camera() == (1, "1280x720")
+    assert storage.load_camera_name() == "DroidCam Source"
     app.update(0.1)
     app.draw()
     app.handle_event(key(pygame.K_LEFT))
@@ -273,8 +279,8 @@ def test_menu_opens_settings_and_check_starts_the_camera(monkeypatch):
         app.handle_event(key(pygame.K_DOWN))             # Settings
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.SETTINGS
-    app.handle_event(key(pygame.K_DOWN))
-    app.handle_event(key(pygame.K_DOWN))                 # Check the picture
+    for _ in range(3):
+        app.handle_event(key(pygame.K_DOWN))             # Check the picture
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.CALIBRATE and app.after_calibration == "menu"
     pygame.quit()

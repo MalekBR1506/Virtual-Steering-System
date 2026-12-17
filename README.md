@@ -39,7 +39,8 @@ Steer a car in a pseudo-3D arcade racing game by holding your hands up to the we
 - HUD with speed, score, distance, steering angle, gesture (DRIVE / BRAKE / NO HANDS) and a best score saved on your computer
 - Wide camera view: the webcam opens at its widest native mode (1920x1080, 1280x720, then 640x480) and the whole picture goes to MediaPipe, never cropped
 - Framing guide on the preview: two hand zones, "Move back" when a hand touches the edge or is too close, "Good position" when both hands are fully visible
-- Settings screen: camera, resolution, volume and sound on/off (saved)
+- Camera settings: finds the cameras that really work (scanned in the background), shows their real Windows names (e.g. "Integrated Webcam", "OBS Virtual Camera") with a small live preview, a Rescan button, and falls back to the first working camera if the saved one is gone
+- Settings screen also has resolution, volume and sound on/off (saved)
 - Keyboard mode for when there is no webcam
 - Gamepad mode: use your hands in any PC racing game through a virtual Xbox controller (Windows)
 - Recorded engine loops with gears and revs, soft tyre noise on hard braking, wind and road noise, passing-car whoosh, crash sound and menu music; volume slider and mute in Settings
@@ -84,7 +85,7 @@ On the start screen choose **Start** for hand tracking (after a 2 second calibra
 | Open one or both hands | Brake |
 | Hands out of view | Car slows down, "Hands lost" |
 
-Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands in view, and face a light source. The preview shows two hand zones and tells you to "Move back" if a hand touches the edge of the picture or is too close. If your camera is not the first one, or the picture looks cropped, open **Settings** from the menu to pick another camera or resolution, then use **Check the picture**.
+Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands in view, and face a light source. The preview shows two hand zones and tells you to "Move back" if a hand touches the edge of the picture or is too close. If your camera is not the first one, or the picture looks cropped, open **Settings** from the menu: it lists only the cameras that open, by name, with a live preview of the selected one. Press **Rescan cameras** after plugging one in, then use **Check the picture**. Camera names come from the optional `pygrabber` package (Windows); without it the cameras are called "Camera 0", "Camera 1" and so on.
 
 | Key | Action |
 | --- | --- |

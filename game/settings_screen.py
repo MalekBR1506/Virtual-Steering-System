@@ -1,4 +1,4 @@
-"""Settings screen: camera (index, resolution) and sound (volume, on/off).
+"""Settings screen: camera (which one, resolution, live preview) and sound (volume, on/off).
 
 Left/Right change a value, Up/Down move, Esc goes back."""
 import pygame
@@ -9,9 +9,12 @@ from tracking.webcam import RESOLUTIONS
 
 BACK = "back"
 CHECK = "check"
-MAX_CAMERAS = 10
+RESCAN = "rescan"
+MAX_NAME = 26
 
-ROW_W, ROW_H, ROW_GAP, HEADING = 560, 46, 8, 36
+ROW_W, ROW_H, ROW_GAP, HEADING = 480, 46, 8, 36
+ROW_X = 50
+PREVIEW_BOX = pygame.Rect(560, 150, 350, 262)
 
 
 class Row:
@@ -34,19 +37,24 @@ class Row:
 
 class SettingsScreen:
     def __init__(self, fonts, backdrop, camera_index=0, resolution="auto", on_change=None,
-                 sounds=None):
+                 sounds=None, camera_name="", scanner=None, preview=None):
         self.fonts = fonts
         self.sounds = sounds
         self.backdrop = backdrop
         self.camera_index = camera_index
+        self.camera_name = camera_name
+        self.scanner = scanner
+        self.preview = preview
+        self.cameras = []             # the cameras that opened in the last scan
+        self.message = ""             # e.g. that the saved camera is gone
         self.resolution = resolution
         self.on_change = on_change or (lambda: None)
         self.index = 0
         self.dragging = None
         self.rows = [
-            Row("Camera", text=lambda: f"Camera {self.camera_index}", set=self._set_camera,
-                section="Camera"),
+            Row("Camera", text=self._camera_text, set=self._set_camera, section="Camera"),
             Row("Resolution", text=self._resolution_text, set=self._set_resolution),
+            Row("Rescan cameras", kind="button"),
             Row("Check the picture", kind="button"),
         ]
         if sounds is not None:
@@ -60,9 +68,53 @@ class SettingsScreen:
 
     # --- values --------------------------------------------------------------------
 
+    @property
+    def scanning(self):
+        return bool(self.scanner and self.scanner.scanning)
+
+    def set_cameras(self, cameras):
+        """Use the result of a scan. Keeps the selection if that camera still exists."""
+        self.cameras = list(cameras)
+        match = next((c for c in self.cameras if c.index == self.camera_index), None)
+        if match:
+            self.camera_name = match.name
+        self.show_preview()
+
+    def current(self):
+        return next((c for c in self.cameras if c.index == self.camera_index), None)
+
+    def select(self, camera):
+        """Make `camera` the chosen one (no save, no preview)."""
+        self.camera_index, self.camera_name = camera.index, camera.name
+
+    def _camera_text(self):
+        current = self.current()
+        if current:
+            name = current.name
+            return name if len(name) <= MAX_NAME else name[:MAX_NAME - 3] + "..."
+        if self.scanning:
+            return "Scanning..."
+        return "No camera found" if not self.cameras else "Choose a camera"
+
     def _set_camera(self, delta):
-        self.camera_index = (self.camera_index + delta) % MAX_CAMERAS
+        """Step through the cameras that work (never through ones that do not exist)."""
+        if not self.cameras:
+            return
+        indices = [c.index for c in self.cameras]
+        position = indices.index(self.camera_index) if self.camera_index in indices else -delta
+        self.select(self.cameras[(position + delta) % len(self.cameras)])
+        self.message = ""
         self.on_change()
+        self.show_preview()
+
+    def show_preview(self):
+        """Start (or stop) the small live picture of the selected camera."""
+        if not self.preview:
+            return
+        if self.current() and not self.scanning:
+            self.preview.show(self.camera_index)
+        else:
+            self.preview.stop()
 
     def _set_volume(self, value):
         self.sounds.set_volume(value)
@@ -87,14 +139,14 @@ class SettingsScreen:
     # --- input ---------------------------------------------------------------------
 
     def row_rect(self, i):
-        y = 112
+        y = 104
         for k, row in enumerate(self.rows):
             if row.section:
                 y += HEADING
             elif row.section == "" and k:
                 y += 10
             if k == i:
-                return pygame.Rect((s.WIDTH - ROW_W) // 2, y, ROW_W, ROW_H)
+                return pygame.Rect(ROW_X, y, ROW_W, ROW_H)
             y += ROW_H + ROW_GAP
 
     def activate(self, row):
@@ -102,6 +154,8 @@ class SettingsScreen:
             return BACK
         if row.label == "Check the picture":
             return CHECK
+        if row.label == "Rescan cameras":
+            return RESCAN
         return None
 
     def handle_event(self, event):
@@ -160,13 +214,43 @@ class SettingsScreen:
     def update(self, dt):
         self.backdrop.update(dt)
 
+    def draw_preview(self, surface):
+        """The live picture of the selected camera, so you can see which one it is."""
+        f = self.fonts
+        theme.draw_panel(surface, PREVIEW_BOX, radius=14)
+        theme.draw_text(surface, f.body, "Preview", theme.ACCENT,
+                        (PREVIEW_BOX.x + 16, PREVIEW_BOX.y + 8))
+        area = PREVIEW_BOX.inflate(-24, -76)
+        area.top = PREVIEW_BOX.y + 42
+        frame, failed = self.preview.get() if self.preview else (None, False)
+        if frame is not None and self.current():
+            image = pygame.surfarray.make_surface(frame.swapaxes(0, 1))
+            scale = min(area.width / image.get_width(), area.height / image.get_height())
+            size = (round(image.get_width() * scale), round(image.get_height() * scale))
+            surface.blit(pygame.transform.smoothscale(image, size),
+                         pygame.Rect((0, 0), size).move(area.centerx - size[0] // 2, area.y))
+        else:
+            if self.scanning:
+                text = "Looking for cameras..."
+            elif not self.cameras:
+                text = "No working camera found"
+            elif failed:
+                text = "This camera could not be opened"
+            else:
+                text = "Opening camera..."
+            theme.draw_text(surface, f.small, text, theme.TEXT_DIM, area.center, "center")
+        label = self.current().name if self.current() else ""
+        theme.draw_text(surface, f.small, label[:44], theme.TEXT,
+                        (PREVIEW_BOX.centerx, PREVIEW_BOX.bottom - 22), "center")
+
     # --- drawing -------------------------------------------------------------------
 
     def draw(self, surface):
         f = self.fonts
         self.backdrop.draw(surface, darkness=205)
         c = s.WIDTH // 2
-        theme.draw_text(surface, f.large, "Settings", theme.TEXT, (c, 62), "center")
+        theme.draw_text(surface, f.large, "Settings", theme.TEXT, (c, 56), "center")
+        self.draw_preview(surface)
         for i, row in enumerate(self.rows):
             rect = self.row_rect(i)
             if row.section:
@@ -195,9 +279,12 @@ class SettingsScreen:
                 theme.draw_text(surface, f.body, "<   " + row.text() + "   >",
                                 theme.ACCENT if picked else theme.TEXT,
                                 (rect.right - 22, rect.centery), "midright")
+        if self.message:
+            theme.draw_text(surface, f.body, self.message, theme.WARN, (c, s.HEIGHT - 84),
+                            "center")
         theme.draw_text(surface, f.small,
                         "Changes apply the next time the camera starts. If the picture is cropped "
                         "or dark, try another camera or resolution.",
-                        theme.TEXT_DIM, (c, s.HEIGHT - 70), "center")
+                        theme.TEXT_DIM, (c, s.HEIGHT - 58), "center")
         theme.draw_text(surface, f.small, "Up / Down: move     Left / Right: change     Esc: back",
                         theme.TEXT_DIM, (c, s.HEIGHT - 34), "center")

@@ -10,6 +10,7 @@ from game.hud import Hud
 from game.preview import PREVIEW_WIDTHS, draw_preview, draw_status, idle_framing
 from game import settings_screen
 from game.settings_screen import SettingsScreen
+from tracking.cameras import CameraPreview, CameraScanner, choose_camera, scan
 from game.sound import Sounds
 from game.theme import Fonts
 from game.ui import Button, Menu, SoundButton
@@ -88,8 +89,15 @@ class App:
         self.calibration_screen = screens.CalibrationScreen(self.fonts, backdrop)
         self.gamepad_screen = screens.GamepadScreen(self.fonts, backdrop)
         camera_index, resolution = storage.load_camera()
-        self.settings_screen = SettingsScreen(self.fonts, backdrop, camera_index, resolution,
-                                              on_change=self.save_settings, sounds=self.sounds)
+        self.camera_preview = CameraPreview()
+        self.scanner = CameraScanner(self.scan_cameras)
+        self.scans_seen = 0
+        self.settings_screen = SettingsScreen(
+            self.fonts, backdrop, camera_index, resolution, on_change=self.save_settings,
+            sounds=self.sounds, camera_name=storage.load_camera_name(), scanner=self.scanner,
+            preview=self.camera_preview)
+        if not keyboard:
+            self.scanner.start()
         self.preview_mode = min(max(0, int(storage.load_data().get("preview_size", 0) or 0)),
                                 len(PREVIEW_WIDTHS) - 1)
         self.gamepad = None
@@ -125,9 +133,47 @@ class App:
 
     # --- state changes -------------------------------------------------------
 
+    def scan_cameras(self):
+        """Runs in the scanner thread: look for cameras once the preview has let go of its own."""
+        self.camera_preview.wait_released(3.0)
+        return scan()
+
+    def rescan(self):
+        self.camera_preview.stop()
+        self.settings_screen.message = ""
+        self.settings_screen.cameras = []
+        self.scanner.start()
+
+    def release_camera_preview(self):
+        """Let go of the camera shown in Settings so that the game can open it."""
+        self.camera_preview.stop()
+        self.camera_preview.wait_released(3.0)
+
+    def check_scan(self):
+        """When a scan has finished: list the cameras and switch if the saved one is gone."""
+        if self.scanner.generation == self.scans_seen:
+            return
+        self.scans_seen = self.scanner.generation
+        screen = self.settings_screen
+        cameras = self.scanner.cameras
+        if cameras:
+            chosen, message = choose_camera(screen.camera_index, screen.camera_name, cameras)
+            screen.select(chosen)
+            if message:
+                storage.save_camera(chosen.index, screen.resolution, name=chosen.name)
+                screen.message = message
+                if self.state == MENU:
+                    self.menu.show_message(message, 6.0, theme.WARN)
+            elif (chosen.index, chosen.name) != (storage.load_camera()[0],
+                                                 storage.load_camera_name()):
+                storage.save_camera(chosen.index, screen.resolution, name=chosen.name)
+        else:
+            screen.message = "No working camera found"
+        screen.set_cameras(cameras)
+
     def save_settings(self):
         screen = self.settings_screen
-        storage.save_camera(screen.camera_index, screen.resolution)
+        storage.save_camera(screen.camera_index, screen.resolution, name=screen.camera_name)
         storage.save_volume(self.sounds.volume)
         storage.save_muted(self.sounds.muted)
 
@@ -148,6 +194,7 @@ class App:
 
     def start_calibration(self, then):
         """Start the camera and ask the user to hold their hands straight."""
+        self.scanner.wait(3.0)       # a scan briefly opens every camera: let it finish first
         self.stop_controller()
         self.controller = start_hand_controller()
         self.controller.large_preview = True
@@ -284,6 +331,7 @@ class App:
             pygame.display.flip()
         self.stop_gamepad()
         self.stop_controller()
+        self.camera_preview.stop()
         self.sounds.stop_all()
         pygame.quit()
 
@@ -323,8 +371,12 @@ class App:
         elif self.state == SETTINGS:
             action = self.settings_screen.handle_event(event)
             if action == settings_screen.BACK:
+                self.release_camera_preview()
                 self.state = MENU
+            elif action == settings_screen.RESCAN:
+                self.rescan()
             elif action == settings_screen.CHECK:
+                self.release_camera_preview()
                 self.notice = ""
                 self.start_calibration("menu")
         elif self.state == PAUSED:
@@ -358,6 +410,8 @@ class App:
             self.state = HOWTO
         elif action == screens.SETTINGS:
             self.state = SETTINGS
+            self.settings_screen.message = ""
+            self.rescan()
         elif action == screens.QUIT:
             self.running = False
 
@@ -376,6 +430,7 @@ class App:
         self.fade = max(0.0, self.fade - dt / 0.25)
         self.toast_time = max(0.0, self.toast_time - dt)
         self.update_audio(dt)
+        self.check_scan()
         if self.state == MENU:
             self.menu.update(dt)
         elif self.state == HOWTO:

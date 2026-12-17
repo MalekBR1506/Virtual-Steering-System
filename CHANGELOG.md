@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wide camera view: the webcam opens at its widest native mode (1920x1080, 1280x720, then 640x480) with a graceful fallback. The full, uncropped picture goes to MediaPipe.
 - Framing guide on the camera preview: two hand zones, "Move back" when a hand touches the edge or is too close, "Good position" when both hands are fully visible. Also shown on the calibration screen.
 - Settings screen in the menu: camera index and resolution (saved), plus "Check the picture".
+- Camera settings now detect which cameras really open (indices 0 to 9, in a background thread so the menu never freezes) and list only the working ones, with their real DirectShow device names on Windows (via `pygrabber`, falling back to "Camera N").
+- Small live preview of the selected camera in Settings, a "Rescan cameras" button, and a rescan whenever Settings opens.
+- If the saved camera is gone the game switches to the first working one and shows a short message. A camera is recognised by name even when its number changed.
 - Press C to switch the webcam preview between medium (a third of the window), large and small (saved).
 
 - Realistic engine sound from real recorded loops (idle, low, mid, high; CC0, credited in the README and `assets/sounds/CREDITS.md`), crossfaded and pitch-shifted by the revs. A five-gear model makes the revs rise, drop slightly at every shift and rise again.

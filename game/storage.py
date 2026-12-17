@@ -74,8 +74,15 @@ def load_camera(path=None):
     return index, resolution if isinstance(resolution, str) else "auto"
 
 
-def save_camera(index, resolution, path=None):
-    update_data(path, camera_index=int(index), resolution=str(resolution))
+def load_camera_name(path=None):
+    """The device name of the saved camera ("" if unknown)."""
+    name = load_data(path).get("camera_name", "")
+    return name if isinstance(name, str) else ""
+
+
+def save_camera(index, resolution, path=None, name=""):
+    update_data(path, camera_index=int(index), resolution=str(resolution),
+                camera_name=str(name))
 
 
 def load_volume(path=None, default=0.7):

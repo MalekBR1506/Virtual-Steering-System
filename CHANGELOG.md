@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-17
+
 ### Added
 - Performance setting (High, Balanced, Low) in Settings. It changes the camera resolution used by Auto, the size of the frame given to hand tracking, and how far ahead and how detailed the road is drawn. The default follows the PC's processor (12 threads: High; Low roughly halves the frame time).
 - tools/benchmark.py measures MediaPipe time per frame, render time per frame and, with --camera, the live capture and tracking metrics.
@@ -101,7 +103,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release workflow that publishes a Windows build on version tags.
 - Issue and pull request templates.
 
-[Unreleased]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MalekBR1506/Virtual-Steering-System/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MalekBR1506/Virtual-Steering-System/releases/tag/v1.0.0

@@ -454,8 +454,8 @@ class App:
         sounds.set_music(self.state in (MENU, HOWTO, CALIBRATE, SETTINGS))
         if self.state in (COUNTDOWN, PLAY):
             playing = self.state == PLAY
-            ratio = game.speed / s.MAX_SPEED if playing else 0.0
-            sounds.update_engine(ratio, game.throttle if playing else 0.0, dt)
+            ratio = game.speed_ratio if playing else 0.0
+            sounds.update_engine(ratio, game.pedal if playing else 0.0, dt)
             braking = playing and is_braking(game.throttle) and not game.hands_lost
             sounds.update_brakes(braking, ratio, dt)
             sounds.update_scrub(game.steer if playing else 0.0, ratio, dt)

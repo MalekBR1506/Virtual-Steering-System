@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Analog throttle from hand height: while both hands grip, the average height of the hands sets the throttle. The calibrated neutral height holds the current speed, raised hands accelerate in proportion, lowered hands slow the car down gently. Dead zone, smoothing, and zones that adapt to your distance from the camera. An open hand still brakes.
+- Calibration also measures and saves your neutral hand height.
+- Keyboard mode: Up and Down raise and lower the throttle the same way (gradually, springing back to hold speed), Space brakes.
+- Realistic acceleration: 0 to top speed in about 6 to 8 seconds with a curve that is strong at low speed and eases off near the top, a hold-speed pedal position that rises with speed, and natural engine braking when the throttle is low.
+
+### Changed
+- The engine sound follows the pedal and not only the speed: revs and power rise when you press, drop when you lift.
+- Old calibrations are asked for again once, because they do not contain the neutral height.
+- Gamepad mode: the right trigger follows the hand height (about a third pressed at the neutral height).
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

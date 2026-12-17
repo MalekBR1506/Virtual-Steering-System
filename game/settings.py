@@ -15,11 +15,13 @@ PLAYER_Y = PLAY_HEIGHT - 150
 
 START_SPEED = 0.0         # pixels per second
 MAX_SPEED = 900.0
-ACCELERATION = 220.0
-BRAKE_POWER = 500.0
-FRICTION = 25.0           # slow decay when coasting
-LOST_DECEL = 260.0        # decay while hands are lost
-LIFT_DECEL = 220.0        # slow-down per unit of lowered-hands throttle (gentle)
+# Longitudinal physics, as fractions of the top speed per second (see game.physics).
+ACCEL_RATE = 0.30         # push at a standstill: 0 to about 95% of top speed takes ~6 s
+ENGINE_BRAKE = 0.12       # slow-down at top speed with the pedal released
+ROLLING_DRAG = 0.15       # share of the engine braking that remains at very low speed
+BRAKE_DECEL = 0.55        # braking with an open hand
+LOST_DECEL = 0.29         # extra slow-down while the hands are lost
+LIFT_LIMIT = 0.4          # the lowest throttle value above the brake (hands lowered)
 LATERAL_SPEED = 380.0     # sideways pixels per second at full steering
 
 # Traffic: every vehicle has its own speed and keeps driving whatever the player does.

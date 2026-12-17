@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Realistic acceleration: 0 to top speed in about 6 to 8 seconds with a curve that is strong at low speed and eases off near the top, a hold-speed pedal position that rises with speed, and natural engine braking when the throttle is low.
 
 ### Changed
+- How to play describes the height-based throttle (raise hands = faster, lower = slower, open hand = brake) with a new illustration; keyboard hint updated.
 - The engine sound follows the pedal and not only the speed: revs and power rise when you press, drop when you lift.
 - Old calibrations are asked for again once, because they do not contain the neutral height.
 - Gamepad mode: the right trigger follows the hand height (about a third pressed at the neutral height).

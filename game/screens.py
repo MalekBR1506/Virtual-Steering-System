@@ -252,13 +252,17 @@ CARDS = [
      art.hold_wheel),
     ("2  Steer", "Tilt the wheel: right hand lower turns right, left hand lower turns left.",
      art.steer),
-    ("3  Grip to drive", "Close both hands into fists and the car accelerates.", art.grip),
-    ("4  Open to brake", "Open one or both hands to brake.", art.brake),
+    ("3  Raise = faster",
+     "Fists up: faster. Fists down: slower. Your starting height holds speed.",
+     art.throttle),
+    ("4  Open to brake", "Open a hand to brake.", art.brake),
     ("5  Stay in view", "Keep both hands in the camera view. No hands: the car slows down.",
      art.stay_in_view),
     ("6  Distance", "Sit about an arm's length (50 to 80 cm) from the camera.", art.distance),
     ("7  Good light", "Face a light source. Avoid strong light behind you.", art.lighting),
-    ("8  No webcam?", "Use Keyboard mode: arrows steer, Up drives, Down brakes.", art.keyboard),
+    ("8  No webcam?",
+     "Use Keyboard mode: Left/Right steer, Up/Down faster/slower, Space brakes.",
+     art.keyboard),
 ]
 
 

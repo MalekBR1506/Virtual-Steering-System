@@ -75,11 +75,15 @@ def steer(surface, rect):
     draw_arrow(surface, (right.centerx - 24, y), (right.centerx + 24, y), theme.INFO)
 
 
-def grip(surface, rect):
+def throttle(surface, rect):
+    """Two fists at a neutral line: up for faster, down for slower."""
     c = rect.center
-    draw_fist(surface, (c[0] - 38, c[1] + 4), 48)
-    draw_fist(surface, (c[0] + 38, c[1] + 4), 48)
-    draw_arrow(surface, (c[0], rect.bottom - 6), (c[0], rect.top + 6), theme.GOOD, 6)
+    draw_fist(surface, (c[0] - 70, c[1]), 44)
+    draw_fist(surface, (c[0] - 10, c[1]), 44)
+    x = rect.right - 46
+    pygame.draw.line(surface, theme.TEXT_DIM, (c[0] - 98, c[1]), (x + 24, c[1]), 2)
+    draw_arrow(surface, (x, c[1] - 6), (x, rect.top + 8), theme.GOOD, 6)
+    draw_arrow(surface, (x, c[1] + 6), (x, rect.bottom - 8), theme.WARN, 6)
 
 
 def brake(surface, rect):

@@ -43,3 +43,11 @@ def test_packages_only_import_downwards():
             if extra:
                 problems.append(f"{path.relative_to(ROOT)} imports {sorted(extra)}")
     assert not problems, "\n".join(problems)
+
+
+def test_app_is_split_into_small_modules():
+    sizes = {path.name: len(path.read_text(encoding="utf-8").splitlines())
+             for path in (ROOT / "game").glob("*.py")}
+    assert sizes["app.py"] < 600
+    for name in ("states.py", "audio.py", "player_input.py", "overlays.py", "camera_control.py"):
+        assert sizes[name] < 150

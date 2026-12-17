@@ -6,6 +6,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame  # noqa: E402
 
 from virtual_steering.game import app as app_module  # noqa: E402
+from virtual_steering.game import player_input  # noqa: E402
 from virtual_steering.game.countdown import GO_SECONDS, STEP_SECONDS, Countdown  # noqa: E402
 from virtual_steering.game.sound import Sounds  # noqa: E402
 from virtual_steering.game.theme import Fonts  # noqa: E402
@@ -69,7 +70,7 @@ def test_sounds_are_created_or_silently_disabled():
 
 def test_car_cannot_move_before_go(monkeypatch):
     app = app_module.App(keyboard=True)
-    monkeypatch.setattr(app_module, "keyboard_controls", lambda keys: (0.0, True, False, False))
+    monkeypatch.setattr(player_input, "keyboard_controls", lambda keys: (0.0, True, False, False))
     assert app.state == app_module.COUNTDOWN
     for _ in range(int((3 * STEP_SECONDS) / 0.02)):
         app.update(0.02)

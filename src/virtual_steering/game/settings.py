@@ -44,3 +44,12 @@ LINE = (235, 235, 235)
 EDGE = (240, 200, 40)
 PLAYER_COLOR = (220, 40, 40)
 OBSTACLE_COLORS = [(50, 110, 220), (240, 180, 30), (150, 70, 200), (230, 230, 230)]
+
+# Interface
+KEYBOARD_WHEEL_ANGLE = 40     # degrees of wheel shown at full keyboard steering
+FADE_SECONDS = 0.25           # screen changes fade in over this long
+FADE_DARKNESS = 0.8           # how dark the first frame of a fade is
+TOAST_Y = 76                  # height of short messages such as "Sound off"
+TOAST_SECONDS = 1.5
+NOTICE_Y = 30                 # height of the red notice (e.g. "camera could not start")
+HUD_NOTICE_COLOR = (255, 150, 150)

@@ -42,8 +42,9 @@ def test_a_lower_level_draws_a_shorter_road_without_scenery():
     road.set_detail(levels.LOW.road_segments, levels.LOW.scenery)
     assert road.draw_segments == levels.LOW.road_segments and not road.scenery
     road.set_detail(9999, True)
-    assert road.draw_segments == DRAW_SEGMENTS                    # never more than the track has
+    assert road.draw_segments == DRAW_SEGMENTS  # never more than the track has
     from virtual_steering.game.game import Game
+
     game = Game()
     game.road.set_detail(50, False)
     game.road.draw(surface, game)
@@ -64,7 +65,7 @@ def test_the_setting_applies_saves_and_restarts_the_camera(monkeypatch):
     assert app.performance is expected and storage.load_performance() == expected.name
     assert app.game.road.draw_segments == expected.road_segments
     assert app.backdrop.road.draw_segments == expected.road_segments
-    assert first.stopped and app.camera.controller is not first      # new level, new pipeline
+    assert first.stopped and app.camera.controller is not first  # new level, new pipeline
     assert settings_screen.BACK == "back"
     pygame.quit()
 
@@ -81,9 +82,10 @@ def test_the_camera_is_started_with_the_levels_settings(monkeypatch):
             pass
 
     import virtual_steering.runtime.hand_controller as controller_module
+
     monkeypatch.setattr(controller_module, "HandController", Controller)
     controller = real_start_hand_controller()
     assert created["resolution"] == (640, 480) and controller.infer_width == 320
     storage.save_camera(0, "1280x720")
     real_start_hand_controller()
-    assert created["resolution"] == (1280, 720)             # an explicit resolution wins
+    assert created["resolution"] == (1280, 720)  # an explicit resolution wins

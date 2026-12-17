@@ -1,4 +1,5 @@
 """Standalone webcam demo: python tools/camera_demo.py (press q to quit)."""
+
 import time
 
 import cv2

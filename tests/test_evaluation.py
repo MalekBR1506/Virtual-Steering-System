@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from virtual_steering.tracking.hand_tracker import Hands
+from virtual_steering.datatypes import Hands
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -57,12 +57,13 @@ def test_confusion_matrix_and_accuracy():
 
 
 def test_precision_and_recall():
-    m = ev.confusion_matrix(["drive"] * 4 + ["brake"] * 2,
-                            ["drive", "drive", "drive", "brake", "drive", "brake"])
+    m = ev.confusion_matrix(
+        ["drive"] * 4 + ["brake"] * 2, ["drive", "drive", "drive", "brake", "drive", "brake"]
+    )
     (p_drive, r_drive), (p_brake, r_brake) = ev.per_class(m)[:2]
     assert r_drive == pytest.approx(3 / 4) and p_drive == pytest.approx(3 / 4)
     assert r_brake == pytest.approx(0.5) and p_brake == pytest.approx(0.5)
-    assert ev.per_class(m)[3] == (0.0, 0.0)          # a class without any frames
+    assert ev.per_class(m)[3] == (0.0, 0.0)  # a class without any frames
 
 
 def test_markdown_table_lists_every_gesture_and_the_overall_accuracy():
@@ -91,6 +92,7 @@ def test_clips_are_found_by_folder(tmp_path):
 
 def test_evaluate_whole_clips_with_a_fake_tracker(tmp_path, monkeypatch):
     import cv2
+
     clips = []
     for label in ("drive", "brake"):
         path = tmp_path / f"{label}.mp4"
@@ -112,8 +114,9 @@ def test_evaluate_whole_clips_with_a_fake_tracker(tmp_path, monkeypatch):
 
     made = iter([FISTS, OPEN])
     logs = []
-    truth, predicted = ev.evaluate(clips, lambda: FakeTracker(next(made)), skip_seconds=1.0,
-                                   log=logs.append)
+    truth, predicted = ev.evaluate(
+        clips, lambda: FakeTracker(next(made)), skip_seconds=1.0, log=logs.append
+    )
     # 40 frames at 10 fps, the first second (10 frames) is skipped
     assert truth.count("drive") == 30 and truth.count("brake") == 30
     assert ev.accuracy(ev.confusion_matrix(truth, predicted)) > 0.9

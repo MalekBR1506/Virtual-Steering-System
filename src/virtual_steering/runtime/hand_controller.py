@@ -8,67 +8,86 @@ The capture thread only reads the camera. The inference thread runs MediaPipe on
 the newest frame; frames it has no time for are dropped, so the delay between
 the camera and the car does not grow when tracking is slower than the camera.
 """
+
+from __future__ import annotations
+
 import math
 import threading
 import time
+from typing import TYPE_CHECKING, cast
 
 import cv2
 
+from virtual_steering.runtime.overlay import draw_wheel
 from virtual_steering.steering.angle import palm_center
 from virtual_steering.steering.controls import ControlMapper, Controls
 from virtual_steering.tracking import framing
 from virtual_steering.tracking.hand_tracker import INFERENCE_WIDTH, HandTracker, draw_hands, shrink
-from virtual_steering.runtime.overlay import draw_wheel
-from virtual_steering.tracking.pipeline import Average, Frame, LatestFrame, RateMeter, Stats
+from virtual_steering.tracking.pipeline import Average, Capture, LatestFrame, RateMeter, Stats
 from virtual_steering.tracking.webcam import Webcam
 
-PREVIEW_WIDTH = 320        # a third of the window; the height follows the camera's aspect ratio
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from typing import Any
+
+    from virtual_steering.datatypes import Frame, Hands
+    from virtual_steering.steering.calibration import Calibration
+    from virtual_steering.tracking.framing import Framing
+
+PREVIEW_WIDTH = 320  # a third of the window; the height follows the camera's aspect ratio
 LARGE_PREVIEW_WIDTH = 400  # shown on the calibration screen
 
 
-def default_camera(index, resolution=None):
+def default_camera(index: int, resolution: tuple[int, int] | None = None) -> Webcam:
     return Webcam(index, resolution)
 
 
-def default_tracker():
+def default_tracker() -> HandTracker:
     return HandTracker()
 
 
 class HandController:
     """Keeps the latest Controls and an annotated preview frame up to date."""
 
-    def __init__(self, camera_index=0, resolution=None, camera_factory=default_camera,
-                 tracker_factory=default_tracker):
+    def __init__(
+        self,
+        camera_index: int = 0,
+        resolution: tuple[int, int] | None | None = None,
+        camera_factory: Callable[..., Any] = default_camera,
+        tracker_factory: Callable[[], Any] = default_tracker,
+    ) -> None:
         self.camera_index = camera_index
-        self.resolution = resolution   # (width, height) or None for the widest mode
-        self.camera_size = None        # what the camera really delivers, once it is open
+        self.resolution = resolution  # (width, height) or None for the widest mode
+        self.camera_size: tuple[int, int] | None = (
+            None  # what the camera really delivers, once it is open
+        )
         self.preview_width = PREVIEW_WIDTH
         self.framing = framing.Framing(framing.NO_HANDS)
         self.camera_factory = camera_factory
         self.tracker_factory = tracker_factory
         self.mapper = ControlMapper()
-        self.error = None  # set if the camera or the model could not be started
+        self.error: str | None = None  # set if the camera or the model could not be started
         self.large_preview = False  # a bigger picture for the calibration screen
-        self.infer_width = INFERENCE_WIDTH   # width of the frame handed to MediaPipe
-        self.tracking = True        # False: only show the picture, skip hand tracking
-        self._opened = threading.Event()   # set once the camera has opened (or failed to)
+        self.infer_width = INFERENCE_WIDTH  # width of the frame handed to MediaPipe
+        self.tracking = True  # False: only show the picture, skip hand tracking
+        self._opened = threading.Event()  # set once the camera has opened (or failed to)
         self.slot = LatestFrame()
         self._lock = threading.Lock()
         self._controls = Controls()
-        self._preview = None  # RGB numpy array
-        self._hands = None
-        self._seq = 0              # results published so far
-        self._read_seq = 0         # last result the game has picked up
-        self._captured_at = None   # when the frame behind the latest result was captured
-        self._confidence = None
+        self._preview: Frame | None = None  # RGB numpy array
+        self._hands: Hands | None = None
+        self._seq = 0  # results published so far
+        self._read_seq = 0  # last result the game has picked up
+        self._captured_at: float | None = None  # when the latest result's frame was captured
+        self._confidence: float | None = None
         self._running = False
-        self._threads = []
+        self._threads: list[threading.Thread] = []
         self._capture_rate = RateMeter()
         self._tracking_rate = RateMeter()
         self._latency = Average()
         self._inference = Average()
 
-    def start(self):
+    def start(self) -> None:
         """Start in the background; opening the camera and the model happens in the threads."""
         self._running = True
         self._threads = [
@@ -78,17 +97,17 @@ class HandController:
         for thread in self._threads:
             thread.start()
 
-    def wait_opened(self, timeout=5.0):
+    def wait_opened(self, timeout: float = 5.0) -> bool:
         """Wait until the camera is open (or could not be), so nothing else probes it."""
         return self._opened.wait(timeout)
 
-    def stop(self):
+    def stop(self) -> None:
         self._running = False
         self.slot.close()
         for thread in self._threads:
             thread.join(timeout=5)
 
-    def get(self):
+    def get(self) -> tuple[Controls, Frame | None]:
         """Return (controls, preview_rgb_or_None)."""
         with self._lock:
             if self._seq != self._read_seq and self._captured_at is not None:
@@ -96,21 +115,21 @@ class HandController:
                 self._latency.add((time.perf_counter() - self._captured_at) * 1000)
             return self._controls, self._preview
 
-    def get_framing(self):
+    def get_framing(self) -> Framing:
         """How well both hands are framed in the latest picture."""
         with self._lock:
             return self.framing
 
-    def get_hands(self):
+    def get_hands(self) -> Hands | None:
         """The Hands of the latest frame, or None before the first frame."""
         with self._lock:
             return self._hands
 
-    def set_calibration(self, calibration):
+    def set_calibration(self, calibration: Calibration) -> None:
         """Use a saved or fresh Calibration for steering."""
         self.mapper.set_calibration(calibration)
 
-    def stats(self):
+    def stats(self) -> Stats:
         with self._lock:
             return Stats(
                 capture_fps=self._capture_rate.rate(),
@@ -124,7 +143,7 @@ class HandController:
 
     # --- threads -------------------------------------------------------------
 
-    def _capture_loop(self):
+    def _capture_loop(self) -> None:
         try:
             webcam = self.camera_factory(self.camera_index, self.resolution)
         except RuntimeError as error:
@@ -144,11 +163,11 @@ class HandController:
                 now = time.perf_counter()
                 seq += 1
                 self._capture_rate.tick(now)
-                self.slot.put(Frame(image, now, seq))
+                self.slot.put(Capture(image, now, seq))
         finally:
             webcam.release()
 
-    def _inference_loop(self):
+    def _inference_loop(self) -> None:
         try:
             tracker = self.tracker_factory()
         except Exception as error:  # model download or MediaPipe setup failed
@@ -164,8 +183,9 @@ class HandController:
                 if not self.tracking:
                     self._publish_picture(frame, began)
                     continue
-                hands = tracker.detect(shrink(frame.image, self.infer_width),
-                                       (frame.captured_at - start) * 1000)
+                hands = tracker.detect(
+                    shrink(frame.image, self.infer_width), (frame.captured_at - start) * 1000
+                )
                 controls = self.mapper.update(hands)
                 h, w = frame.image.shape[:2]
                 current = framing.assess(hands, w / h)
@@ -184,7 +204,7 @@ class HandController:
         finally:
             tracker.close()
 
-    def _publish_picture(self, frame, began):
+    def _publish_picture(self, frame: Capture, began: float) -> None:
         """Keep the picture fresh while nothing needs hand tracking (menu, settings)."""
         preview = self._plain_preview(frame.image)
         done = time.perf_counter()
@@ -195,23 +215,29 @@ class HandController:
             self._captured_at = frame.captured_at
             self._seq += 1
 
-    def _plain_preview(self, frame):
+    def _plain_preview(self, frame: Frame) -> Frame:
         h, w = frame.shape[:2]
         width = LARGE_PREVIEW_WIDTH if self.large_preview else self.preview_width
-        small = cv2.resize(frame, (width, max(1, round(width * h / w))),
-                           interpolation=cv2.INTER_AREA)
-        return cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
+        small = cast(
+            "Frame",
+            cv2.resize(frame, (width, max(1, round(width * h / w))), interpolation=cv2.INTER_AREA),
+        )
+        return cast("Frame", cv2.cvtColor(small, cv2.COLOR_BGR2RGB))
 
-    def _make_preview(self, frame, hands, controls, current):
+    def _make_preview(
+        self, frame: Frame, hands: Hands, controls: Controls, current: Framing
+    ) -> Frame:
         """The whole camera picture (never cropped), shrunk to the preview width."""
         h, w = frame.shape[:2]
         width = LARGE_PREVIEW_WIDTH if self.large_preview else self.preview_width
-        small = cv2.resize(frame, (width, max(1, round(width * h / w))),
-                           interpolation=cv2.INTER_AREA)
+        small = cast(
+            "Frame",
+            cv2.resize(frame, (width, max(1, round(width * h / w))), interpolation=cv2.INTER_AREA),
+        )
         sh, sw = small.shape[:2]
         draw_zones(small, current)
         draw_hands(small, hands)
-        if hands.both:
+        if hands.left is not None and hands.right is not None:
             a = palm_center(hands.left)
             b = palm_center(hands.right)
             pa, pb = (a[0] * sw, a[1] * sh), (b[0] * sw, b[1] * sh)
@@ -224,14 +250,20 @@ class HandController:
             text, color = f"Angle {controls.angle:+.0f} deg", (0, 255, 0)
         cv2.putText(small, text, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4)
         cv2.putText(small, text, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
-        return cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
+        return cast("Frame", cv2.cvtColor(small, cv2.COLOR_BGR2RGB))
 
 
-def draw_zones(image, current):
+def draw_zones(image: Frame, current: Framing) -> None:
     """Outline where each hand should be: green when that hand is well placed."""
     h, w = image.shape[:2]
     for zone, ok in ((framing.LEFT_ZONE, current.left_ok), (framing.RIGHT_ZONE, current.right_ok)):
         left, top, right, bottom = zone
         color = (80, 220, 90) if ok else (200, 200, 200)
-        cv2.rectangle(image, (int(left * w), int(top * h)), (int(right * w), int(bottom * h)),
-                      color, 1, cv2.LINE_AA)
+        cv2.rectangle(
+            image,
+            (int(left * w), int(top * h)),
+            (int(right * w), int(bottom * h)),
+            color,
+            1,
+            cv2.LINE_AA,
+        )

@@ -39,6 +39,7 @@ def crash(app):
 
 # --- storage ------------------------------------------------------------------
 
+
 def test_best_score_round_trip(tmp_path):
     path = tmp_path / "s" / "save.json"
     assert storage.load_best(path) == 0
@@ -63,6 +64,7 @@ def test_save_to_unwritable_place_does_not_raise(tmp_path):
 
 
 # --- pause and buttons --------------------------------------------------------
+
 
 def test_pause_freezes_and_resume_continues():
     app = playing_app()
@@ -98,13 +100,14 @@ def test_restart_button_restarts_with_countdown():
 def test_pause_menu_restart_and_menu():
     app = playing_app()
     app.handle_event(key(pygame.K_ESCAPE))
-    app.handle_event(key(pygame.K_DOWN))            # Restart
+    app.handle_event(key(pygame.K_DOWN))  # Restart
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.COUNTDOWN
     pygame.quit()
 
 
 # --- game over ----------------------------------------------------------------
+
 
 def test_crash_shows_game_over_and_saves_best():
     app = playing_app()
@@ -133,13 +136,13 @@ def test_lower_score_does_not_overwrite_best():
 def test_game_over_restart_and_back_to_menu():
     app = playing_app()
     crash(app)
-    app.handle_event(key(pygame.K_RETURN))           # Restart is selected first
+    app.handle_event(key(pygame.K_RETURN))  # Restart is selected first
     assert app.state == app_module.COUNTDOWN
     for _ in range(300):
         app.update(0.02)
     crash(app)
     app.handle_event(key(pygame.K_DOWN))
-    app.handle_event(key(pygame.K_RETURN))           # Back to menu
+    app.handle_event(key(pygame.K_RETURN))  # Back to menu
     assert app.state == app_module.MENU
     pygame.quit()
 

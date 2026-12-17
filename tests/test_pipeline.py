@@ -5,21 +5,21 @@ import numpy as np
 import pygame
 import pytest
 
+from virtual_steering.datatypes import Hands
 from virtual_steering.game import app as app_module
 from virtual_steering.game import debug
 from virtual_steering.game.theme import Fonts
 from virtual_steering.runtime.hand_controller import HandController
-from virtual_steering.tracking.hand_tracker import Hands
-from virtual_steering.tracking.pipeline import Average, Frame, LatestFrame, RateMeter, Stats
+from virtual_steering.tracking.pipeline import Average, Capture, LatestFrame, RateMeter, Stats
 
 
 def test_latest_frame_keeps_only_the_newest():
     slot = LatestFrame()
     for i in range(5):
-        slot.put(Frame(None, i, i))
+        slot.put(Capture(None, i, i))
     assert slot.dropped == 4
     assert slot.get().seq == 4
-    assert slot.get(timeout=0.01) is None          # taken: nothing left
+    assert slot.get(timeout=0.01) is None  # taken: nothing left
 
 
 def test_latest_frame_wakes_a_waiting_reader():
@@ -28,7 +28,7 @@ def test_latest_frame_wakes_a_waiting_reader():
     reader = threading.Thread(target=lambda: got.append(slot.get(timeout=2)))
     reader.start()
     time.sleep(0.05)
-    slot.put(Frame(None, 1, 7))
+    slot.put(Capture(None, 1, 7))
     reader.join(timeout=2)
     assert got and got[0].seq == 7
 
@@ -49,7 +49,7 @@ def test_rate_meter():
     for i in range(10):
         meter.tick(now=i * 0.05)
     assert meter.rate(now=0.46) == pytest.approx(20, rel=0.01)
-    assert meter.rate(now=5.0) == 0             # nothing for a while: stale
+    assert meter.rate(now=5.0) == 0  # nothing for a while: stale
 
 
 def test_average_moves_toward_new_values():
@@ -91,8 +91,9 @@ class SlowTracker:
 
 
 def make_controller(camera, tracker):
-    return HandController(camera_factory=lambda index, resolution=None: camera,
-                          tracker_factory=lambda: tracker)
+    return HandController(
+        camera_factory=lambda index, resolution=None: camera, tracker_factory=lambda: tracker
+    )
 
 
 def test_slow_tracking_does_not_slow_the_camera_and_frames_are_dropped():
@@ -143,8 +144,9 @@ def test_tracker_start_failure_is_reported():
     def broken():
         raise OSError("model missing")
 
-    controller = HandController(camera_factory=lambda i, r=None: FakeCamera(),
-                                tracker_factory=broken)
+    controller = HandController(
+        camera_factory=lambda i, r=None: FakeCamera(), tracker_factory=broken
+    )
     controller.start()
     time.sleep(0.3)
     controller.stop()
@@ -156,8 +158,7 @@ def test_overlay_rows_and_colors():
     assert [r[0] for r in rows] == ["Game", "Camera"]
     stats = Stats(30, 28, 80, 20, 0.93, 4)
     labels = [r[0] for r in debug.lines_for(58, stats)]
-    assert labels == ["Game", "Camera", "Tracking", "Latency", "Inference", "Confidence",
-                      "Dropped"]
+    assert labels == ["Game", "Camera", "Tracking", "Latency", "Inference", "Confidence", "Dropped"]
     assert debug.level_color(300, 100, 200, higher_is_better=False) == debug.theme.BAD
     assert debug.level_color(60, 55, 30) == debug.theme.GOOD
     assert debug.lines_for(60, Stats())[5][1] == "no hands"
@@ -180,7 +181,7 @@ def test_overlay_draws_with_and_without_stats():
     pygame.init()
     surface = pygame.display.set_mode((960, 720))
     overlay = debug.DebugOverlay(Fonts())
-    overlay.draw(surface, 60, None)                     # hidden: draws nothing
+    overlay.draw(surface, 60, None)  # hidden: draws nothing
     overlay.toggle()
     overlay.draw(surface, 60, None)
     overlay.draw(surface, 45, Stats(30, 25, 90, 22, None, 3))

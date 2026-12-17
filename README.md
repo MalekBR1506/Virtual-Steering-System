@@ -176,11 +176,13 @@ tests/        unit tests (no webcam needed)
 
 ```bash
 pip install -e ".[dev]"
-flake8 .
+ruff check .      # lint and import order
+black --check .   # formatting
+mypy              # strict type check of src/
 pytest --cov
 ```
 
-CI runs both on every pull request. `main` is protected: all changes go through a pull request and are squash merged.
+CI runs all of these on every pull request. `main` is protected: all changes go through a pull request and are squash merged.
 
 ## Releases
 
@@ -192,4 +194,4 @@ All rights reserved, see [LICENSE](LICENSE).
 
 ## Tech stack
 
-Python, OpenCV, MediaPipe (HandLandmarker), Pygame, NumPy, pytest, flake8, PyInstaller, GitHub Actions.
+Python, OpenCV, MediaPipe (HandLandmarker), Pygame, NumPy, pytest, ruff, black, mypy, PyInstaller, GitHub Actions.

@@ -1,10 +1,14 @@
 """Hand detection with MediaPipe's HandLandmarker."""
-from dataclasses import dataclass, field
+
+from __future__ import annotations
+
+from typing import cast
 
 import cv2
 import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions, vision
 
+from virtual_steering.datatypes import Color, Frame, Hands, Landmarks
 from virtual_steering.tracking.model import ensure_model
 
 # MediaPipe resizes its input to a small square anyway, so a frame this wide is all it needs.
@@ -12,37 +16,32 @@ INFERENCE_WIDTH = 640
 
 # Pairs of landmark indices that form the hand skeleton (for drawing).
 HAND_CONNECTIONS = [
-    (0, 1), (1, 2), (2, 3), (3, 4),
-    (0, 5), (5, 6), (6, 7), (7, 8),
-    (5, 9), (9, 10), (10, 11), (11, 12),
-    (9, 13), (13, 14), (14, 15), (15, 16),
-    (13, 17), (17, 18), (18, 19), (19, 20),
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (3, 4),
+    (0, 5),
+    (5, 6),
+    (6, 7),
+    (7, 8),
+    (5, 9),
+    (9, 10),
+    (10, 11),
+    (11, 12),
+    (9, 13),
+    (13, 14),
+    (14, 15),
+    (15, 16),
+    (13, 17),
+    (17, 18),
+    (18, 19),
+    (19, 20),
     (0, 17),
 ]
 
 
-@dataclass
-class Hands:
-    """Detected hands as lists of 21 (x, y) points, normalized to 0..1.
-
-    Hands are assigned by position on the mirrored image: `left` is the hand
-    on the left side of the screen. Either may be None.
-    """
-    left: list = field(default=None)
-    right: list = field(default=None)
-    confidence: float = None   # mean detection confidence of the hands, 0..1
-
-    @property
-    def both(self):
-        return self.left is not None and self.right is not None
-
-    @property
-    def any(self):
-        return self.left is not None or self.right is not None
-
-
 class HandTracker:
-    def __init__(self, max_hands=2):
+    def __init__(self, max_hands: int = 2) -> None:
         options = vision.HandLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(ensure_model())),
             running_mode=vision.RunningMode.VIDEO,
@@ -53,7 +52,7 @@ class HandTracker:
         self._landmarker = vision.HandLandmarker.create_from_options(options)
         self._last_ts = -1
 
-    def detect(self, frame_bgr, timestamp_ms):
+    def detect(self, frame_bgr: Frame, timestamp_ms: float) -> Hands:
         """Detect hands in a BGR frame (already shrunk, see `shrink`) and return a Hands object."""
         # Timestamps must strictly increase for VIDEO mode.
         timestamp_ms = max(int(timestamp_ms), self._last_ts + 1)
@@ -67,19 +66,22 @@ class HandTracker:
         found.confidence = sum(scores) / len(scores) if scores else None
         return found
 
-    def close(self):
+    def close(self) -> None:
         self._landmarker.close()
 
 
-def shrink(frame, width=INFERENCE_WIDTH):
+def shrink(frame: Frame, width: int = INFERENCE_WIDTH) -> Frame:
     """The frame scaled down to `width` pixels wide (unchanged if it is already that small)."""
     h, w = frame.shape[:2]
     if w <= width:
         return frame
-    return cv2.resize(frame, (width, max(1, round(h * width / w))), interpolation=cv2.INTER_AREA)
+    return cast(
+        Frame,
+        cv2.resize(frame, (width, max(1, round(h * width / w))), interpolation=cv2.INTER_AREA),
+    )
 
 
-def assign_sides(hands):
+def assign_sides(hands: list[Landmarks]) -> Hands:
     """Turn a list of hands into a Hands object, ordered by wrist x position."""
     hands = sorted(hands, key=lambda h: h[0][0])
     if len(hands) >= 2:
@@ -92,7 +94,7 @@ def assign_sides(hands):
     return Hands()
 
 
-def draw_hands(frame, hands, color=(0, 255, 0)):
+def draw_hands(frame: Frame, hands: Hands, color: Color = (0, 255, 0)) -> Frame:
     """Draw landmarks and skeleton for every detected hand onto the frame."""
     h, w = frame.shape[:2]
     for hand in (hands.left, hands.right):

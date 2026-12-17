@@ -1,8 +1,13 @@
 """3, 2, 1, GO! countdown timing and drawing."""
+
+from __future__ import annotations
+
 import pygame
+from pygame.surface import Surface
 
 from virtual_steering.game import settings as s
 from virtual_steering.game import theme
+from virtual_steering.game.theme import Fonts
 
 STEPS = ("3", "2", "1", "GO!")
 STEP_SECONDS = 0.9
@@ -12,33 +17,33 @@ GO_SECONDS = 0.7
 class Countdown:
     """Pure timing logic plus a draw method. update() returns True when the step changes."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.reset()
 
-    def reset(self):
+    def reset(self) -> None:
         self.index = 0
         self.t = 0.0
         self.finished = False
         self.just_started = True
 
     @property
-    def label(self):
+    def label(self) -> str:
         return STEPS[min(self.index, len(STEPS) - 1)]
 
     @property
-    def is_go(self):
+    def is_go(self) -> bool:
         return self.index == len(STEPS) - 1
 
     @property
-    def duration(self):
+    def duration(self) -> float:
         return GO_SECONDS if self.is_go else STEP_SECONDS
 
     @property
-    def progress(self):
+    def progress(self) -> float:
         """0..1 through the current step."""
         return min(1.0, self.t / self.duration)
 
-    def update(self, dt):
+    def update(self, dt: float) -> str | None:
         """Advance. Returns the label of a step that has just begun, else None."""
         if self.finished:
             return None
@@ -57,7 +62,7 @@ class Countdown:
             begun = self.label
         return begun
 
-    def draw(self, surface, fonts, hint=""):
+    def draw(self, surface: Surface, fonts: Fonts, hint: str = "") -> None:
         if self.finished:
             return
         shade = pygame.Surface((s.WIDTH, s.PLAY_HEIGHT), pygame.SRCALPHA)
@@ -65,7 +70,7 @@ class Countdown:
         surface.blit(shade, (0, 0))
 
         p = self.progress
-        scale = 1.0 + 0.7 * (1 - _ease_out(min(1.0, p * 2.2)))   # pops in, settles
+        scale = 1.0 + 0.7 * (1 - _ease_out(min(1.0, p * 2.2)))  # pops in, settles
         alpha = 255 if p < 0.7 else int(255 * (1 - (p - 0.7) / 0.3))
         color = theme.GOOD if self.is_go else theme.ACCENT
         image = fonts.title.render(self.label, True, color)
@@ -74,9 +79,15 @@ class Countdown:
         image.set_alpha(max(0, alpha))
         surface.blit(image, image.get_rect(center=(s.WIDTH // 2, s.PLAY_HEIGHT // 2 - 30)))
         if hint:
-            theme.draw_text(surface, fonts.medium, hint, theme.TEXT,
-                            (s.WIDTH // 2, s.PLAY_HEIGHT // 2 + 90), "center")
+            theme.draw_text(
+                surface,
+                fonts.medium,
+                hint,
+                theme.TEXT,
+                (s.WIDTH // 2, s.PLAY_HEIGHT // 2 + 90),
+                "center",
+            )
 
 
-def _ease_out(x):
+def _ease_out(x: float) -> float:
     return 1 - (1 - x) ** 3

@@ -25,7 +25,9 @@ def test_single_hand_side_from_position():
 
 def test_frames_are_shrunk_for_inference_but_small_ones_are_left_alone():
     import numpy as np
+
     from virtual_steering.tracking.hand_tracker import shrink
+
     assert shrink(np.zeros((720, 1280, 3), np.uint8)).shape == (360, 640, 3)
     assert shrink(np.zeros((1080, 1920, 3), np.uint8)).shape == (360, 640, 3)
     small = np.zeros((480, 640, 3), np.uint8)

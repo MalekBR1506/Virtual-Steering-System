@@ -33,6 +33,7 @@ def add_vehicle(g, lane, gap, speed):
 
 # --- cars and collisions ------------------------------------------------------
 
+
 def test_cars_overlapping_collide():
     assert collides(Car(300, 300, (0, 0, 0)), Car(310, 320, (0, 0, 0)))
 
@@ -44,6 +45,7 @@ def test_cars_in_different_lanes_do_not_collide():
 
 
 # --- driving ------------------------------------------------------------------
+
 
 def test_game_starts_standing_still():
     assert make_game().speed == 0
@@ -92,6 +94,7 @@ def test_distance_and_score_grow_while_driving():
 
 
 # --- traffic physics ----------------------------------------------------------
+
 
 def test_traffic_keeps_moving_while_player_is_stopped():
     g = empty_game()

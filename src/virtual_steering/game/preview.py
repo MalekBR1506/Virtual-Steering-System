@@ -1,15 +1,23 @@
 """Webcam preview drawn in a corner of the game window, with the framing guide."""
+
+from __future__ import annotations
+
 import pygame
+from numpy import ndarray
+from pygame.font import Font
+from pygame.rect import Rect
+from pygame.surface import Surface
 
 from virtual_steering.game import settings as s
 from virtual_steering.game import theme
 from virtual_steering.tracking import framing
+from virtual_steering.tracking.framing import Framing
 
 # Preview widths, switched with the C key: a third of the window, then half, then small.
 PREVIEW_WIDTHS = [320, 480, 240]
 
 
-def draw_preview(surface, rgb_frame, margin=10):
+def draw_preview(surface: Surface, rgb_frame: ndarray | None, margin: int = 10) -> Rect | None:
     """Draw an RGB numpy frame (height x width x 3) in the top-right corner.
 
     The picture keeps the camera's own proportions. Returns the rectangle it fills.
@@ -26,13 +34,15 @@ def draw_preview(surface, rgb_frame, margin=10):
     return rect
 
 
-def status_color(current):
+def status_color(current: Framing) -> tuple[int, int, int]:
     if current.good:
         return theme.GOOD
     return theme.BAD if current.warning else theme.WARN
 
 
-def draw_status(surface, font, current, anchor, align="topright"):
+def draw_status(
+    surface: Surface, font: Font, current: Framing, anchor: tuple[int, int], align: str = "topright"
+) -> Rect:
     """A one-line pill: a tick for 'Good position', a warning sign for 'Move back'."""
     text = font.render(current.message, True, status_color(current))
     icon = 22
@@ -44,8 +54,9 @@ def draw_status(surface, font, current, anchor, align="topright"):
     color = status_color(current)
     cx, cy = pill.x + 8 + icon // 2, pill.centery
     if current.good:
-        pygame.draw.lines(surface, color, False,
-                          [(cx - 7, cy), (cx - 2, cy + 6), (cx + 8, cy - 7)], 3)
+        pygame.draw.lines(
+            surface, color, False, [(cx - 7, cy), (cx - 2, cy + 6), (cx + 8, cy - 7)], 3
+        )
     elif current.warning:
         pygame.draw.polygon(surface, color, [(cx, cy - 9), (cx + 10, cy + 8), (cx - 10, cy + 8)], 2)
         pygame.draw.line(surface, color, (cx, cy - 3), (cx, cy + 2), 2)
@@ -55,5 +66,5 @@ def draw_status(surface, font, current, anchor, align="topright"):
     return pill
 
 
-def idle_framing():
+def idle_framing() -> Framing:
     return framing.Framing(framing.NO_HANDS)

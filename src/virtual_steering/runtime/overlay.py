@@ -1,6 +1,10 @@
 """Steering wheel drawn on top of the webcam image (OpenCV)."""
+
+from __future__ import annotations
+
 import cv2
 
+from virtual_steering.datatypes import Frame, Point
 from virtual_steering.steering.wheel import wheel_geometry
 
 RIM = (40, 40, 46)
@@ -9,11 +13,11 @@ SPOKE = (90, 90, 100)
 MARKER = (40, 40, 255)  # BGR red
 
 
-def _pt(p):
+def _pt(p: tuple[float, float] | tuple[int, int]) -> tuple[int, int]:
     return int(round(p[0])), int(round(p[1]))
 
 
-def draw_wheel(frame, center, radius, angle_deg):
+def draw_wheel(frame: Frame, center: Point, radius: float, angle_deg: float) -> Frame:
     """Draw a wheel at `center` (pixels), scaled to `radius`, turned by angle_deg."""
     wheel = wheel_geometry(center, radius, angle_deg)
     c = _pt(center)

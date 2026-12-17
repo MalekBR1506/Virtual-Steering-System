@@ -106,6 +106,7 @@ def test_controller_reset_clears_state():
 
 # --- Direction: what the user does, as seen on the mirrored image -------------
 
+
 def user_hands(left_y, right_y):
     """Hands as the mirrored camera sees them: user's left hand on the left side."""
     return make_hand(0.25, left_y), make_hand(0.75, right_y)

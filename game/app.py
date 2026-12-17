@@ -11,7 +11,8 @@ from game.hud import Hud
 from game.preview import PREVIEW_WIDTHS, draw_preview, draw_status, idle_framing
 from game import settings_screen
 from game.settings_screen import SettingsScreen
-from tracking.cameras import CameraPreview, CameraScanner, choose_camera, scan
+from tracking.cameras import CameraScanner, choose_camera, scan
+from tracking.service import CameraService, ServicePreview
 from game.sound import Sounds
 from game.theme import Fonts
 from game.ui import Button, Menu, SoundButton
@@ -95,7 +96,8 @@ class App:
         self.calibration_screen = screens.CalibrationScreen(self.fonts, backdrop)
         self.gamepad_screen = screens.GamepadScreen(self.fonts, backdrop)
         camera_index, resolution = storage.load_camera()
-        self.camera_preview = CameraPreview()
+        self.camera = CameraService(lambda: start_hand_controller())
+        self.camera_preview = ServicePreview(self.show_camera_picture)
         self.scanner = CameraScanner(self.scan_cameras)
         self.scans_seen = 0
         self.settings_screen = SettingsScreen(
@@ -103,6 +105,7 @@ class App:
             sounds=self.sounds, camera_name=storage.load_camera_name(), scanner=self.scanner,
             preview=self.camera_preview)
         if not keyboard:
+            self.show_camera_picture()      # open the camera once, in the background
             self.scanner.start()
         self.preview_mode = min(max(0, int(storage.load_data().get("preview_size", 0) or 0)),
                                 len(PREVIEW_WIDTHS) - 1)
@@ -139,21 +142,26 @@ class App:
 
     # --- state changes -------------------------------------------------------
 
+    def use_camera(self, tracking):
+        """The shared camera (started if needed); `tracking` turns hand tracking on or off."""
+        controller = self.camera.acquire(storage.load_camera())
+        controller.tracking = tracking
+        return controller
+
+    def show_camera_picture(self):
+        """The camera with tracking off: the picture only (menu and settings)."""
+        return self.use_camera(False)
+
     def scan_cameras(self):
-        """Runs in the scanner thread: look for cameras once the preview has let go of its own."""
-        self.camera_preview.wait_released(3.0)
-        return scan()
+        """Runs in the scanner thread: list the cameras, without touching the open one."""
+        self.camera.wait_opened(5.0)        # never probe a camera while it is being opened
+        open_index = self.camera.open_index()
+        return scan(skip=() if open_index is None else (open_index,))
 
     def rescan(self):
-        self.camera_preview.stop()
         self.settings_screen.message = ""
         self.settings_screen.cameras = []
         self.scanner.start()
-
-    def release_camera_preview(self):
-        """Let go of the camera shown in Settings so that the game can open it."""
-        self.camera_preview.stop()
-        self.camera_preview.wait_released(3.0)
 
     def check_scan(self):
         """When a scan has finished: list the cameras and switch if the saved one is gone."""
@@ -191,7 +199,7 @@ class App:
             self.controller.preview_width = PREVIEW_WIDTHS[self.preview_mode]
 
     def start_game(self, webcam):
-        self.stop_controller()
+        self.release_controller()
         self.notice = ""
         if webcam:
             self.start_calibration("play")
@@ -200,9 +208,7 @@ class App:
 
     def start_calibration(self, then):
         """Start the camera and ask the user to hold their hands straight."""
-        self.scanner.wait(3.0)       # a scan briefly opens every camera: let it finish first
-        self.stop_controller()
-        self.controller = start_hand_controller()
+        self.controller = self.use_camera(True)
         self.controller.large_preview = True
         self.controller.preview_width = PREVIEW_WIDTHS[self.preview_mode]
         if self.calibration:
@@ -268,7 +274,7 @@ class App:
         if self.controller and self.controller.error:
             if self.after_calibration == "play":
                 self.notice = f"{self.controller.error} - keyboard mode"
-                self.stop_controller()
+                self.release_controller()
                 self.begin_race()
             else:
                 error = self.controller.error
@@ -300,14 +306,15 @@ class App:
         self.over_menu.index = 0
         self.state = COUNTDOWN
 
-    def stop_controller(self):
+    def release_controller(self):
+        """Stop using the camera for hand tracking; the camera itself keeps running."""
         if self.controller:
-            self.controller.stop()
+            self.controller.tracking = False
             self.controller = None
 
     def to_menu(self):
         self.stop_gamepad()
-        self.stop_controller()
+        self.release_controller()
         self.state = MENU
 
     def pause(self):
@@ -345,8 +352,8 @@ class App:
             self.draw()
             pygame.display.flip()
         self.stop_gamepad()
-        self.stop_controller()
-        self.camera_preview.stop()
+        self.release_controller()
+        self.camera.stop()
         self.sounds.stop_all()
         pygame.quit()
 
@@ -386,12 +393,10 @@ class App:
         elif self.state == SETTINGS:
             action = self.settings_screen.handle_event(event)
             if action == settings_screen.BACK:
-                self.release_camera_preview()
                 self.state = MENU
             elif action == settings_screen.RESCAN:
                 self.rescan()
             elif action == settings_screen.CHECK:
-                self.release_camera_preview()
                 self.notice = ""
                 self.start_calibration("menu")
         elif self.state == PAUSED:
@@ -487,7 +492,7 @@ class App:
         """Return (steer, throttle, hands_lost, ready) from the webcam or the keyboard."""
         if self.controller and self.controller.error:
             self.notice = f"{self.controller.error} - keyboard mode"
-            self.stop_controller()
+            self.release_controller()
         self.preview = None
         self.angle, self.gesture = self.game.steer * 40, "KEYS"
         if self.controller:

@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Realistic acceleration: 0 to top speed in about 6 to 8 seconds with a curve that is strong at low speed and eases off near the top, a hold-speed pedal position that rises with speed, and natural engine braking when the throttle is low.
 
 ### Changed
+- The camera and hand tracker are opened once in the background at startup and shared by the menu, calibration, settings preview, race and gamepad mode. Changing screens no longer closes and reopens the camera, so Start, Recalibrate and Settings open instantly.
+- The camera scan runs once in the background, skips the camera that is already open and, when Windows gives no device names, stops at the first missing index.
 - How to play describes the height-based throttle (raise hands = faster, lower = slower, open hand = brake) with a new illustration; keyboard hint updated.
 - The engine sound follows the pedal and not only the speed: revs and power rise when you press, drop when you lift.
 - Old calibrations are asked for again once, because they do not contain the neutral height.

@@ -247,8 +247,8 @@ def test_buttons_move_below_the_camera_picture():
 
 
 def test_settings_screen_changes_camera_and_resolution_and_saves(monkeypatch):
-    monkeypatch.setattr(app_module, "scan", lambda: [CameraInfo(0, "Integrated Webcam"),
-                                                     CameraInfo(1, "DroidCam Source")])
+    found = [CameraInfo(0, "Integrated Webcam"), CameraInfo(1, "DroidCam Source")]
+    monkeypatch.setattr(app_module, "scan", lambda skip=(): found)
     app = app_module.App()
     app.scanner.wait()
     app.update(0.1)

@@ -20,18 +20,46 @@ def no_real_cameras(monkeypatch):
     monkeypatch.setattr(cameras, "device_names", lambda: [])
 
 
-class _BlankCamera:
-    """What the settings preview opens in tests instead of a real webcam."""
+class IdleController:
+    """Stands in for the shared camera in tests: it never opens a real webcam."""
 
-    def read(self):
-        import numpy as np
-        return np.zeros((240, 320, 3), np.uint8)
+    error = None
+    camera_index = 0
 
-    def release(self):
+    def __init__(self):
+        from steering.controls import Controls
+        self.controls = Controls()
+        self.tracking = True
+        self.large_preview = False
+        self.preview_width = 320
+        self.stopped = False
+
+    def get(self):
+        return self.controls, None
+
+    def get_hands(self):
+        return None
+
+    def get_framing(self):
+        from tracking import framing
+        return framing.Framing(framing.NO_HANDS)
+
+    def set_calibration(self, calibration):
         pass
+
+    def stats(self):
+        from tracking.pipeline import Stats
+        return Stats()
+
+    def wait_opened(self, timeout=5.0):
+        return True
+
+    def stop(self):
+        self.stopped = True
 
 
 @pytest.fixture(autouse=True)
-def no_real_preview_camera(monkeypatch):
-    from tracking import cameras
-    monkeypatch.setattr(cameras, "_open_for_preview", lambda index: _BlankCamera())
+def no_real_camera_in_the_app(monkeypatch):
+    """The app opens its shared camera at startup: tests give it one that is only a stand-in."""
+    from game import app as app_module
+    monkeypatch.setattr(app_module, "start_hand_controller", IdleController)

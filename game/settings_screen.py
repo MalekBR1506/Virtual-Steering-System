@@ -135,6 +135,7 @@ class SettingsScreen:
         current = labels.index(self._resolution_text().lower())
         self.resolution = labels[(current + delta) % len(labels)]
         self.on_change()
+        self.show_preview()
 
     # --- input ---------------------------------------------------------------------
 

@@ -351,7 +351,7 @@ def test_entering_settings_scans_again_and_leaving_lets_go_of_the_camera(monkeyp
     shown = RecordingPreview()
     shown.wait_released = lambda timeout=3.0: log.append("wait") or True
     app.camera_preview = app.settings_screen.preview = shown
-    for _ in range(4):
+    for _ in range(5):
         app.handle_event(key(pygame.K_DOWN))
     app.handle_event(key(pygame.K_RETURN))                         # Settings
     assert app.state == app_module.SETTINGS and app.scanner.scanning is not None

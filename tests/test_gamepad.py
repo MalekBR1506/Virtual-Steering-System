@@ -158,7 +158,7 @@ def key(k):
 
 def open_gamepad_mode():
     app = app_module.App()
-    for _ in range(3):
+    for _ in range(4):
         app.handle_event(key(pygame.K_DOWN))             # Control a PC game
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.CALIBRATE

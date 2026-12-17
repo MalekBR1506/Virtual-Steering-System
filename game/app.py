@@ -1,6 +1,7 @@
 """The application: menu, how to play and the game, wired together."""
 import pygame
 
+from game import difficulty as modes
 from game import screens, storage, theme
 from game import settings as s
 from game.countdown import Countdown
@@ -70,7 +71,8 @@ class App:
         self.clock = pygame.time.Clock()
         self.fonts = Fonts()
         self.hud = Hud(self.fonts)
-        self.game = Game()
+        self.difficulty = modes.by_name(storage.load_difficulty())
+        self.game = Game(difficulty=self.difficulty)
         self.game.best = storage.load_best()
         self.countdown = Countdown()
         self.keyboard_throttle = KeyboardThrottle()
@@ -88,6 +90,7 @@ class App:
 
         backdrop = screens.Backdrop()
         self.menu = screens.MenuScreen(self.fonts, backdrop)
+        self.menu.set_difficulty(self.difficulty.name)
         self.howto = screens.HowToScreen(self.fonts, backdrop)
         self.calibration_screen = screens.CalibrationScreen(self.fonts, backdrop)
         self.gamepad_screen = screens.GamepadScreen(self.fonts, backdrop)
@@ -280,8 +283,16 @@ class App:
         elif self.controller:
             self.calibrator.update(self.controller.get_hands(), dt)
 
+    def change_difficulty(self, step=1):
+        """Move to the next (or previous) difficulty and remember it."""
+        index = (modes.MODES.index(self.difficulty) + step) % len(modes.MODES)
+        self.difficulty = modes.MODES[index]
+        storage.save_difficulty(self.difficulty.name)
+        self.menu.set_difficulty(self.difficulty.name)
+
     def begin_race(self):
         """Reset the game and run the 3, 2, 1, GO! countdown. The car cannot move until GO."""
+        self.game.difficulty = self.difficulty
         self.game.reset()
         self.keyboard_throttle.reset()
         self.countdown.reset()
@@ -410,6 +421,10 @@ class App:
             self.start_calibration("gamepad")
         elif action == screens.KEYBOARD:
             self.start_game(webcam=False)
+        elif action == screens.DIFFICULTY:
+            self.change_difficulty(1)
+        elif action == screens.DIFFICULTY_BACK:
+            self.change_difficulty(-1)
         elif action == screens.HOWTO:
             self.state = HOWTO
         elif action == screens.SETTINGS:
@@ -598,6 +613,8 @@ class App:
                             (c, PANEL.y + 150), "center")
         theme.draw_text(self.screen, f.small, f"Distance  {int(g.distance_m)} m", theme.TEXT_DIM,
                         (c, PANEL.y + 184), "center")
+        theme.draw_text(self.screen, f.small, f"{g.difficulty.name}  -  level {g.level}",
+                        theme.TEXT_DIM, (c, PANEL.y + 208), "center")
 
     def overlay(self, text, font, y, color=(255, 255, 255)):
         image = font.render(text, True, color)

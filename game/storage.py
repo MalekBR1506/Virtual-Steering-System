@@ -95,3 +95,13 @@ def load_volume(path=None, default=0.7):
 
 def save_volume(volume, path=None):
     update_data(path, volume=round(float(volume), 2))
+
+
+def load_difficulty(path=None):
+    """The saved difficulty name ("Normal" if there is none)."""
+    name = load_data(path).get("difficulty", "Normal")
+    return name if isinstance(name, str) else "Normal"
+
+
+def save_difficulty(name, path=None):
+    update_data(path, difficulty=str(name))

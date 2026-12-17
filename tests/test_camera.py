@@ -275,7 +275,7 @@ def test_menu_opens_settings_and_check_starts_the_camera(monkeypatch):
     fake = FakeController()
     monkeypatch.setattr(app_module, "start_hand_controller", lambda: fake)
     app = app_module.App()
-    for _ in range(4):
+    for _ in range(5):
         app.handle_event(key(pygame.K_DOWN))             # Settings
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.SETTINGS

@@ -159,6 +159,22 @@ What to film and how is explained in [tools/eval/README.md](tools/eval/README.md
 
 The script writes `docs/evaluation/results.md` (accuracy, precision and recall per gesture), `results.json` and `confusion_matrix.png`.
 
+## Architecture
+
+```
+camera -> tracking -> steering -> game
+                          |
+                          +-----> gamepad (virtual Xbox 360 controller)
+```
+
+- **tracking** reads the webcam and finds both hands with MediaPipe. It knows nothing about steering.
+- **steering** turns hand positions into a steering angle and a throttle. It knows nothing about the camera.
+- **runtime** runs capture and inference on background threads and hands the latest controls to the main thread.
+- **game** is the Pygame racing game: road, traffic, HUD, menus and sound.
+- **gamepad** sends the same controls to a virtual Xbox 360 controller for other games.
+
+Packages only import downwards (tracking and steering import no other package); a test checks this.
+
 ## Project layout
 
 ```
@@ -175,14 +191,22 @@ tests/        unit tests (no webcam needed)
 ## Development
 
 ```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows; on Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
-ruff check .      # lint and import order
-black --check .   # formatting
-mypy              # strict type check of src/
-pytest --cov
+pre-commit install               # optional: runs ruff, black and mypy before each commit
 ```
 
-CI runs all of these on every pull request. `main` is protected: all changes go through a pull request and are squash merged.
+| Task | Command |
+|---|---|
+| Run the tests | `pytest` (add `--cov` for coverage) |
+| Lint and import order | `ruff check .` |
+| Formatting | `black --check .` (drop `--check` to fix) |
+| Type check (strict) | `mypy` |
+| Measure speed | `python tools/benchmark.py` |
+| Build the Windows exe | `pip install pyinstaller` then `pyinstaller VirtualSteeringSystem.spec` |
+
+CI runs lint, formatting, types and tests on every pull request. `main` is protected: all changes go through a pull request and are squash merged.
 
 ## Releases
 

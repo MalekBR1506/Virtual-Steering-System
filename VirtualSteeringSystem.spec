@@ -6,14 +6,16 @@ from PyInstaller.utils.hooks import collect_all
 datas, binaries, hiddenimports = collect_all("mediapipe")
 datas += [("models/hand_landmarker.task", "models"), ("assets", "assets")]
 
-# Gamepad mode (Windows only): the virtual controller library and its DLL.
-try:
-    gp_datas, gp_binaries, gp_hidden = collect_all("vgamepad")
-    datas += gp_datas
-    binaries += gp_binaries
-    hiddenimports += gp_hidden
-except Exception:
-    pass
+# Optional Windows-only libraries: the virtual controller (gamepad mode) and the DirectShow
+# device names (camera settings). The game still works without them.
+for package in ("vgamepad", "pygrabber", "comtypes"):
+    try:
+        pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
+        datas += pkg_datas
+        binaries += pkg_binaries
+        hiddenimports += pkg_hidden
+    except Exception:
+        pass
 
 a = Analysis(
     ["main.py"],

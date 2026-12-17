@@ -71,7 +71,7 @@ class Hud:
 
     def _draw_stats(self, surface, game):
         f = self.fonts
-        theme.draw_panel(surface, (16, 16, 230, 130))
+        theme.draw_panel(surface, (16, 16, 230, 150))
         rows = [
             ("SCORE", f"{int(game.score)}"),
             ("DISTANCE", f"{int(game.distance_m)} m"),
@@ -81,14 +81,16 @@ class Hud:
             y = 28 + i * 38
             theme.draw_text(surface, f.small, label, theme.TEXT_DIM, (34, y + 6))
             theme.draw_text(surface, f.medium, value, theme.TEXT, (214, y), "topright")
+        theme.draw_text(surface, f.small, f"{game.difficulty.name}  -  level {game.level}",
+                        theme.TEXT_DIM, (34, 144))
 
     def _draw_help(self, surface, lines):
         f = self.fonts
         height = 40 + len(lines) * 24
-        theme.draw_panel(surface, (16, 160, 230, height))
-        theme.draw_text(surface, f.small, "CONTROLS", theme.TEXT_DIM, (34, 172))
+        theme.draw_panel(surface, (16, 180, 230, height))
+        theme.draw_text(surface, f.small, "CONTROLS", theme.TEXT_DIM, (34, 192))
         for i, line in enumerate(lines):
-            theme.draw_text(surface, f.small, line, theme.TEXT, (34, 198 + i * 24))
+            theme.draw_text(surface, f.small, line, theme.TEXT, (34, 218 + i * 24))
 
     def _draw_steering(self, surface, steer, angle):
         f = self.fonts

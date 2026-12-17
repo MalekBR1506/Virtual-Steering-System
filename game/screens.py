@@ -19,6 +19,8 @@ HOWTO = "howto"
 RECALIBRATE = "recalibrate"
 GAMEPAD = "gamepad"
 SETTINGS = "settings"
+DIFFICULTY = "difficulty"
+DIFFICULTY_BACK = "difficulty_back"
 QUIT = "quit"
 BACK = "back"
 SKIP = "skip"
@@ -63,10 +65,10 @@ class MenuScreen:
         self.fonts = fonts
         self.backdrop = backdrop
         self.menu = Menu(
-            [("Start", START), ("How to play", HOWTO), ("Recalibrate", RECALIBRATE),
-             ("Control a PC game", GAMEPAD), ("Settings", SETTINGS),
-             ("Keyboard mode", KEYBOARD), ("Quit", QUIT)],
-            center_x=s.WIDTH // 2, top=302, height=42, gap=8,
+            [("Start", START), ("Difficulty", DIFFICULTY), ("How to play", HOWTO),
+             ("Recalibrate", RECALIBRATE), ("Control a PC game", GAMEPAD),
+             ("Settings", SETTINGS), ("Keyboard mode", KEYBOARD), ("Quit", QUIT)],
+            center_x=s.WIDTH // 2, top=300, height=38, gap=6,
         )
         self.message = ""      # short note shown under the menu, e.g. "Calibration saved"
         self.message_time = 0.0
@@ -75,7 +77,17 @@ class MenuScreen:
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             return QUIT
+        if event.type == pygame.KEYDOWN and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+            if self.menu.buttons[self.menu.index].action == DIFFICULTY:
+                return DIFFICULTY_BACK if event.key == pygame.K_LEFT else DIFFICULTY
+            return None
         return self.menu.handle_event(event)
+
+    def set_difficulty(self, name):
+        """Show the chosen difficulty on its menu button."""
+        for button in self.menu.buttons:
+            if button.action == DIFFICULTY:
+                button.label = f"Difficulty: {name}"
 
     def show_message(self, text, seconds=4.0, color=theme.GOOD):
         self.message, self.message_time, self.message_color = text, seconds, color

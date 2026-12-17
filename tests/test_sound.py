@@ -552,7 +552,7 @@ def test_no_sound_changes_with_steering_in_the_app_loop():
     app = app_module.App()
     app.start_game(webcam=False)
     app.state = app_module.PLAY
-    app.game.speed = s.MAX_SPEED * 0.6
+    app.game.speed = app.game.max_speed * 0.6
     app.game.throttle = 1.0
     for steer_value in (-1, 1, -1, 1):
         app.game.steer = steer_value

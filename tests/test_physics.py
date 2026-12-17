@@ -2,6 +2,7 @@ import pytest
 
 from game import physics
 from game import settings as s
+from game.difficulty import Difficulty
 from game.engine_model import IDLE_RPM, Drivetrain
 from game.game import Game
 from steering.throttle import BRAKE, LIFT_MAX
@@ -94,7 +95,7 @@ def test_pedal_follows_the_throttle_and_stays_in_range():
 # --- in the game ----------------------------------------------------------------------------
 
 def run(throttle, seconds, speed=0.0, hands_lost=False):
-    game = Game()
+    game = Game(difficulty=Difficulty("Flat", s.MAX_SPEED, 9, 1.0, 1.0))
     game.traffic.clear()
     game.speed = speed
     for _ in range(int(seconds * 60)):

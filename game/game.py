@@ -4,6 +4,7 @@ import random
 from game import settings as s
 from game.entities import Car, Vehicle, collides, lane_center
 from game.road3d import Road3D
+from game import difficulty as modes
 from game import physics
 from steering.throttle import is_braking
 
@@ -12,15 +13,16 @@ GAME_OVER = "game_over"
 
 
 class Game:
-    def __init__(self, rng=None):
+    def __init__(self, rng=None, difficulty=modes.NORMAL):
         self.rng = rng or random.Random()
+        self.difficulty = difficulty
         self.best = 0
         self.reset()
 
     def reset(self):
         self.state = PLAYING
         self.speed = s.START_SPEED
-        self.max_speed = s.MAX_SPEED
+        self.elapsed = 0.0       # seconds of racing, which drives the difficulty ramp
         self.dist = 0.0          # distance the player has driven (pixels)
         self.score = 0.0
         self.road = Road3D()
@@ -50,6 +52,7 @@ class Game:
         self.passes = []
         if self.state != PLAYING:
             return
+        self.elapsed += dt
         self.hands_lost = hands_lost
         self.steer = steer
         self.throttle = throttle
@@ -67,6 +70,23 @@ class Game:
                 self.new_best = int(self.score) > self.best
                 self.best = max(self.best, int(self.score))
                 break
+
+    @property
+    def strength(self):
+        """Share of the difficulty's full strength right now (it grows during a race)."""
+        return modes.strength(self.difficulty, self.elapsed)
+
+    @property
+    def level(self):
+        return modes.level(self.difficulty, self.elapsed)
+
+    @property
+    def max_speed(self):
+        return self.difficulty.max_speed * self.strength
+
+    @property
+    def traffic_target(self):
+        return max(3, round(self.difficulty.traffic * (0.5 + 0.5 * self.strength)))
 
     @property
     def speed_ratio(self):
@@ -121,7 +141,7 @@ class Game:
         if self.spawn_timer >= s.SPAWN_INTERVAL:
             self.spawn_timer = 0.0
             ahead = sum(1 for v in self.traffic if 0 < v.dist - self.dist < s.SPAWN_RANGE)
-            if ahead < s.TRAFFIC_TARGET:
+            if ahead < self.traffic_target:
                 self._spawn(self.dist + s.SPAWN_DISTANCE)
 
     def _note_pass(self, vehicle):
@@ -150,7 +170,8 @@ class Game:
         if len(free) <= 1:
             return  # never fill the whole road: always leave a way through
         lane = self.rng.choice(free)
-        speed = self.rng.uniform(s.TRAFFIC_MIN_SPEED, s.TRAFFIC_MAX_SPEED)
+        pace = self.max_speed / s.MAX_SPEED
+        speed = self.rng.uniform(s.TRAFFIC_MIN_SPEED, s.TRAFFIC_MAX_SPEED) * pace
         vehicle = Vehicle(lane, dist, speed, self.rng.choice(s.OBSTACLE_COLORS))
         vehicle.y = self.screen_y(vehicle)
         self.traffic.append(vehicle)

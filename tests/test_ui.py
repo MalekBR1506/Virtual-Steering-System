@@ -62,7 +62,8 @@ def test_menu_screen_actions_and_escape():
     assert screen.handle_event(key(pygame.K_RETURN)) == screens.START
     assert screen.handle_event(key(pygame.K_ESCAPE)) == screens.QUIT
     labels = [b.label for b in screen.menu.buttons]
-    assert labels == ["Start", "How to play", "Recalibrate", "Control a PC game", "Settings",
+    assert labels == ["Start", "Difficulty", "How to play", "Recalibrate", "Control a PC game",
+                      "Settings",
                       "Keyboard mode", "Quit"]
 
 
@@ -87,7 +88,8 @@ def test_howto_back():
 def test_app_flow_between_screens():
     app = app_module.App()
     assert app.state == app_module.MENU
-    app.handle_event(key(pygame.K_DOWN))          # How to play
+    for _ in range(2):
+        app.handle_event(key(pygame.K_DOWN))      # How to play
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.HOWTO
     app.handle_event(key(pygame.K_ESCAPE))
@@ -110,7 +112,7 @@ def test_app_flow_between_screens():
 
 def test_menu_quit_stops_the_app():
     app = app_module.App()
-    for _ in range(6):
+    for _ in range(7):
         app.handle_event(key(pygame.K_DOWN))
     app.handle_event(key(pygame.K_RETURN))
     assert app.running is False
@@ -127,6 +129,7 @@ def test_screen_changes_fade_in():
     app = app_module.App()
     app.update(1.0)
     assert app.fade == 0
+    app.handle_event(key(pygame.K_DOWN))
     app.handle_event(key(pygame.K_DOWN))
     app.handle_event(key(pygame.K_RETURN))           # How to play
     assert app.fade == 1.0

@@ -6,12 +6,13 @@ import pytest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 from game import settings as s  # noqa: E402
+from game.difficulty import Difficulty  # noqa: E402
 from game.entities import Car, Vehicle, collides, lane_center  # noqa: E402
 from game.game import GAME_OVER, PLAYING, Game  # noqa: E402
 
 
 def make_game():
-    return Game(random.Random(1))
+    return Game(random.Random(1), difficulty=Difficulty("Flat", s.MAX_SPEED, 9, 1.0, 1.0))
 
 
 def empty_game():

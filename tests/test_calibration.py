@@ -167,8 +167,8 @@ def test_start_shows_calibration_then_the_countdown(fake_camera):
 
 def test_recalibrate_from_the_menu_returns_to_the_menu(fake_camera):
     app = app_module.App()
-    app.handle_event(key(pygame.K_DOWN))
-    app.handle_event(key(pygame.K_DOWN))                 # Recalibrate
+    for _ in range(3):
+        app.handle_event(key(pygame.K_DOWN))             # Recalibrate
     app.handle_event(key(pygame.K_RETURN))
     assert app.state == app_module.CALIBRATE
     for _ in range(100):

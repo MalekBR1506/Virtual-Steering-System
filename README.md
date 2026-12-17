@@ -1,11 +1,34 @@
-# Virtual Steering System
+<h1 align="center">Virtual Steering System</h1>
 
-[![CI](https://github.com/MalekBR1506/Virtual-Steering-System/actions/workflows/ci.yml/badge.svg)](https://github.com/MalekBR1506/Virtual-Steering-System/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/MalekBR1506/Virtual-Steering-System)](https://github.com/MalekBR1506/Virtual-Steering-System/releases/latest)
-![Python](https://img.shields.io/badge/python-3.10%20%E2%80%93%203.12-blue)
-[![License](https://img.shields.io/badge/license-All%20rights%20reserved-red)](LICENSE)
+<p align="center"><b>Drive a car with your bare hands.</b><br>
+Real-time two-hand steering with OpenCV and MediaPipe, a pseudo-3D racing game, and a virtual gamepad for any PC racing game.</p>
 
-Steer a car in a pseudo-3D arcade racing game by holding your hands up to the webcam like a steering wheel. Both hands are tracked in real time with OpenCV and MediaPipe, and the angle of the line between them is the steering angle.
+<p align="center">
+  <a href="https://github.com/MalekBR1506/Virtual-Steering-System/actions/workflows/ci.yml"><img src="https://github.com/MalekBR1506/Virtual-Steering-System/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/MalekBR1506/Virtual-Steering-System/releases/latest"><img src="https://img.shields.io/github/v/release/MalekBR1506/Virtual-Steering-System" alt="Release"></a>
+  <a href="https://github.com/MalekBR1506/Virtual-Steering-System/releases"><img src="https://img.shields.io/github/downloads/MalekBR1506/Virtual-Steering-System/total" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/python-3.10%20%E2%80%93%203.12-blue" alt="Python">
+  <img src="https://img.shields.io/badge/platform-Windows-0078d4" alt="Platform: Windows">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-All%20rights%20reserved-red" alt="License"></a>
+</p>
+
+<p align="center"><img src="docs/screenshots/gameplay-keyboard.png" alt="Racing on the 3D road" width="720"></p>
+
+- **Steer with your hands.** The angle between your two hands is the steering angle, and their height is the throttle.
+- **Play any PC racing game.** Gamepad mode sends your hands to a virtual Xbox 360 controller.
+- **Runs on any webcam.** No special hardware; a 720p laptop camera is enough.
+
+<p align="center"><a href="https://github.com/MalekBR1506/Virtual-Steering-System/releases/latest"><b>Download for Windows</b></a></p>
+
+**Quick start**
+
+```bash
+git clone https://github.com/MalekBR1506/Virtual-Steering-System.git
+cd Virtual-Steering-System
+pip install -e .
+virtual-steering              # hand tracking
+virtual-steering --keyboard   # no webcam
+```
 
 ## Screenshots
 

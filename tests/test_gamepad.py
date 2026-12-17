@@ -1,15 +1,15 @@
 import pygame
 import pytest
 
-from game import app as app_module
-from game import screens, storage
-from gamepad import output
-from gamepad.output import GamepadOutput, GamepadUnavailable, map_controls
-from gamepad.preview import BAR_HEIGHT, WIDTH, compose
-from steering.calibration import Calibration
-from steering.controls import Controls
-from tracking.pipeline import Stats
-from tracking.framing import NO_HANDS, Framing
+from virtual_steering.game import app as app_module
+from virtual_steering.game import screens, storage
+from virtual_steering.gamepad import output
+from virtual_steering.gamepad.output import GamepadOutput, GamepadUnavailable, map_controls
+from virtual_steering.gamepad.preview import BAR_HEIGHT, WIDTH, compose
+from virtual_steering.steering.calibration import Calibration
+from virtual_steering.steering.controls import Controls
+from virtual_steering.tracking.pipeline import Stats
+from virtual_steering.tracking.framing import NO_HANDS, Framing
 
 
 def test_mapping_steering_drive_and_brake():
@@ -219,7 +219,7 @@ def test_camera_failure_in_gamepad_mode_returns_to_the_menu(rig):
 def test_gamepad_screen_draws_all_states():
     pygame.init()
     surface = pygame.display.set_mode((960, 720))
-    from game.theme import Fonts
+    from virtual_steering.game.theme import Fonts
     screen = screens.GamepadScreen(Fonts(), screens.Backdrop())
     for state in ((0, 0, 0), (-1, 1, 0), (0.6, 0, 1)):
         screen.update(0.016)

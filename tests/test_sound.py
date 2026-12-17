@@ -2,14 +2,22 @@ import numpy as np
 import pygame
 import pytest
 
-from game import app as app_module
-from game import settings as s
-from game import storage, synth
-from game.engine_audio import (LOOPS, EngineAudio, LowPass, engine_gain, firing_hz, layer_weights,
-                               load_loop, load_wav)
-from game.engine_model import IDLE_RPM, Drivetrain
-from game.resources import resource_path
-from game.sound import (HISS, HISS_MAX, SCRUB, SCRUB_MAX, SQUEAL, SQUEAL_MAX, Sounds)
+from virtual_steering.game import app as app_module
+from virtual_steering.game import settings as s
+from virtual_steering.game import storage, synth
+from virtual_steering.game.engine_audio import (
+    LOOPS,
+    EngineAudio,
+    LowPass,
+    engine_gain,
+    firing_hz,
+    layer_weights,
+    load_loop,
+    load_wav,
+)
+from virtual_steering.game.engine_model import IDLE_RPM, Drivetrain
+from virtual_steering.paths import resource_path
+from virtual_steering.game.sound import HISS, HISS_MAX, SCRUB, SCRUB_MAX, SQUEAL, SQUEAL_MAX, Sounds
 
 
 def wait_until_silent(channel, seconds=3.0):
@@ -374,7 +382,7 @@ def test_master_volume_is_capped_and_scales_every_sound(sounds):
 
 
 def test_engine_survives_a_missing_loop(monkeypatch):
-    from game import sound as sound_module
+    from virtual_steering.game import sound as sound_module
     pygame.init()
 
     def broken():
@@ -496,8 +504,8 @@ def test_volume_slider_and_sound_switch_in_settings_are_saved():
 
 
 def test_a_passing_car_in_a_nearby_lane_makes_a_whoosh_event():
-    from game.entities import Vehicle, lane_center
-    from game.game import Game
+    from virtual_steering.game.entities import Vehicle, lane_center
+    from virtual_steering.game.game import Game
     game = Game()
     game.traffic.clear()
     game.speed = 600.0
@@ -532,7 +540,7 @@ def test_sounds_are_doubled_up_when_the_device_only_gives_stereo(sounds):
 
 
 def test_a_missing_squeal_recording_means_no_squeal_but_no_crash(monkeypatch):
-    from game import sound as sound_module
+    from virtual_steering.game import sound as sound_module
     pygame.init()
 
     def missing(path):

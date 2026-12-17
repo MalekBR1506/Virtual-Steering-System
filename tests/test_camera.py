@@ -7,16 +7,20 @@ import numpy as np  # noqa: E402
 import pygame  # noqa: E402
 import pytest  # noqa: E402
 
-from game import app as app_module  # noqa: E402
-from game import settings_screen, storage  # noqa: E402
-from game.preview import draw_preview, draw_status  # noqa: E402
-from steering.controls import Controls  # noqa: E402
-from tracking import framing  # noqa: E402
-from tracking.cameras import CameraInfo  # noqa: E402
-from tracking.controller import HandController  # noqa: E402
-from tracking.hand_tracker import Hands  # noqa: E402
-from tracking.webcam import (RESOLUTIONS, Webcam, parse_resolution,  # noqa: E402
-                             resolution_text)
+from virtual_steering.game import app as app_module  # noqa: E402
+from virtual_steering.game import settings_screen, storage  # noqa: E402
+from virtual_steering.game.preview import draw_preview, draw_status  # noqa: E402
+from virtual_steering.steering.controls import Controls  # noqa: E402
+from virtual_steering.tracking import framing  # noqa: E402
+from virtual_steering.tracking.cameras import CameraInfo  # noqa: E402
+from virtual_steering.tracking.controller import HandController  # noqa: E402
+from virtual_steering.tracking.hand_tracker import Hands  # noqa: E402
+from virtual_steering.tracking.webcam import (  # noqa: E402
+    RESOLUTIONS,
+    Webcam,
+    parse_resolution,
+    resolution_text,
+)
 
 
 class FakeCapture:
@@ -221,7 +225,7 @@ class FakeController:
         pass
 
     def stats(self):
-        from tracking.pipeline import Stats
+        from virtual_steering.tracking.pipeline import Stats
         return Stats(camera_size=(1280, 720))
 
     def stop(self):

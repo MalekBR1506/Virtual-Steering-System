@@ -4,13 +4,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tracking.hand_tracker import Hands
+from virtual_steering.tracking.hand_tracker import Hands
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "eval" / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / "eval" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -122,7 +122,7 @@ def test_evaluate_whole_clips_with_a_fake_tracker(tmp_path, monkeypatch):
 
 def test_main_without_clips_explains_what_to_do(tmp_path, capsys):
     assert ev.main(["--data", str(tmp_path)]) == 1
-    assert "eval/README.md" in capsys.readouterr().out
+    assert "tools/eval/README.md" in capsys.readouterr().out
 
 
 def test_recording_plan_skips_existing_clips(tmp_path):

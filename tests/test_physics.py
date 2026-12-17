@@ -1,11 +1,11 @@
 import pytest
 
-from game import physics
-from game import settings as s
-from game.difficulty import Difficulty
-from game.engine_model import IDLE_RPM, Drivetrain
-from game.game import Game
-from steering.throttle import BRAKE, LIFT_MAX
+from virtual_steering.game import physics
+from virtual_steering.game import settings as s
+from virtual_steering.game.difficulty import Difficulty
+from virtual_steering.game.engine_model import IDLE_RPM, Drivetrain
+from virtual_steering.game.game import Game
+from virtual_steering.steering.throttle import BRAKE, LIFT_MAX
 
 
 def simulate(throttle, seconds, start=0.0, dt=1 / 60):

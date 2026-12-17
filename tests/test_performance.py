@@ -1,11 +1,11 @@
 import pygame
 
-from game import app as app_module
-from game import performance as levels
-from game import settings_screen, storage
-from game.app import start_hand_controller as real_start_hand_controller
-from game.road3d import DRAW_SEGMENTS, Road3D
-from tracking.cameras import CameraInfo
+from virtual_steering.game import app as app_module
+from virtual_steering.game import performance as levels
+from virtual_steering.game import settings_screen, storage
+from virtual_steering.game.app import start_hand_controller as real_start_hand_controller
+from virtual_steering.game.road3d import DRAW_SEGMENTS, Road3D
+from virtual_steering.tracking.cameras import CameraInfo
 
 
 def key(code):
@@ -43,7 +43,7 @@ def test_a_lower_level_draws_a_shorter_road_without_scenery():
     assert road.draw_segments == levels.LOW.road_segments and not road.scenery
     road.set_detail(9999, True)
     assert road.draw_segments == DRAW_SEGMENTS                    # never more than the track has
-    from game.game import Game
+    from virtual_steering.game.game import Game
     game = Game()
     game.road.set_detail(50, False)
     game.road.draw(surface, game)
@@ -80,7 +80,7 @@ def test_the_camera_is_started_with_the_levels_settings(monkeypatch):
         def start(self):
             pass
 
-    import tracking.controller as controller_module
+    import virtual_steering.tracking.controller as controller_module
     monkeypatch.setattr(controller_module, "HandController", Controller)
     controller = real_start_hand_controller()
     assert created["resolution"] == (640, 480) and controller.infer_width == 320

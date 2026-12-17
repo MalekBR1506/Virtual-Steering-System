@@ -1,12 +1,22 @@
 import pytest
 
-from game.game import Game
-from steering.calibration import Calibration, Calibrator
-from steering.controls import ControlMapper
-from steering.throttle import (BRAKE, COAST, DEAD_ZONE, FULL_DOWN, FULL_UP, LIFT_MAX,
-                               KeyboardThrottle, ThrottleController, hands_height,
-                               is_braking, throttle_from_offset)
-from tracking.hand_tracker import Hands
+from virtual_steering.game.game import Game
+from virtual_steering.steering.calibration import Calibration, Calibrator
+from virtual_steering.steering.controls import ControlMapper
+from virtual_steering.steering.throttle import (
+    BRAKE,
+    COAST,
+    DEAD_ZONE,
+    FULL_DOWN,
+    FULL_UP,
+    LIFT_MAX,
+    KeyboardThrottle,
+    ThrottleController,
+    hands_height,
+    is_braking,
+    throttle_from_offset,
+)
+from virtual_steering.tracking.hand_tracker import Hands
 
 TIPS, PIPS = (8, 12, 16, 20), (6, 10, 14, 18)
 

@@ -1,4 +1,4 @@
-from steering.gestures import (
+from virtual_steering.steering.gestures import (
     BRAKE,
     DRIVE,
     FIST,

@@ -4,10 +4,10 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 import pygame  # noqa: E402
 
-from game import settings as s  # noqa: E402
-from game.game import Game  # noqa: E402
-from game.hud import THROTTLE_BAR, Hud, draw_wheel, throttle_levels  # noqa: E402
-from game.theme import Fonts  # noqa: E402
+from virtual_steering.game import settings as s  # noqa: E402
+from virtual_steering.game.game import Game  # noqa: E402
+from virtual_steering.game.hud import THROTTLE_BAR, Hud, draw_wheel, throttle_levels  # noqa: E402
+from virtual_steering.game.theme import Fonts  # noqa: E402
 
 
 def make_surface():
@@ -86,7 +86,7 @@ def test_throttle_bar_is_drawn_inside_the_hud_bar():
 
 
 def test_text_and_wheel_pictures_are_reused_between_frames():
-    from game import hud, theme
+    from virtual_steering.game import hud, theme
     fonts = Fonts()
     assert theme.render_text(fonts.small, "SCORE", theme.TEXT) is \
         theme.render_text(fonts.small, "SCORE", theme.TEXT)
@@ -99,7 +99,7 @@ def test_text_and_wheel_pictures_are_reused_between_frames():
 
 
 def test_the_caches_start_over_when_full():
-    from game import theme
+    from virtual_steering.game import theme
     fonts = Fonts()
     for i in range(theme.CACHE_LIMIT + 5):
         theme.render_text(fonts.small, f"text {i}", theme.TEXT)

@@ -3,11 +3,17 @@ import threading
 import numpy as np
 import pygame
 
-from game import app as app_module
-from game import settings_screen, storage
-from tracking import cameras
-from tracking.cameras import CameraInfo, CameraScanner, choose_camera, device_names, scan
-from tracking.service import CameraService, ServicePreview
+from virtual_steering.game import app as app_module
+from virtual_steering.game import settings_screen, storage
+from virtual_steering.tracking import cameras
+from virtual_steering.tracking.cameras import (
+    CameraInfo,
+    CameraScanner,
+    choose_camera,
+    device_names,
+    scan,
+)
+from virtual_steering.tracking.service import CameraService, ServicePreview
 
 WEBCAM = CameraInfo(0, "Integrated Webcam")
 DROID = CameraInfo(2, "DroidCam Source")
@@ -229,8 +235,8 @@ def key(k):
 
 
 def make_screen(found, index=0, name="Integrated Webcam"):
-    from game.screens import Backdrop
-    from game.theme import Fonts
+    from virtual_steering.game.screens import Backdrop
+    from virtual_steering.game.theme import Fonts
     pygame.init()
     saved = []
     screen = settings_screen.SettingsScreen(

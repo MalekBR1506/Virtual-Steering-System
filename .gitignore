@@ -15,8 +15,8 @@ build/
 dist/
 
 # Evaluation clips (large files)
-eval/data/**/*.mp4
-eval/data/**/*.avi
-eval/data/**/*.mov
-eval/data/**/*.mkv
-eval/data/**/*.webm
+tools/eval/data/**/*.mp4
+tools/eval/data/**/*.avi
+tools/eval/data/**/*.mov
+tools/eval/data/**/*.mkv
+tools/eval/data/**/*.webm

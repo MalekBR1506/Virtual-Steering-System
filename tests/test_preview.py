@@ -5,8 +5,8 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import numpy as np  # noqa: E402
 import pygame  # noqa: E402
 
-from game import settings as s  # noqa: E402
-from game.preview import draw_preview  # noqa: E402
+from virtual_steering.game import settings as s  # noqa: E402
+from virtual_steering.game.preview import draw_preview  # noqa: E402
 
 
 def test_draw_preview_handles_none_and_frames():

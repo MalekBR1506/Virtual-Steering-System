@@ -3,15 +3,21 @@ import math
 import pygame
 import pytest
 
-from game import app as app_module
-from game import screens, storage
-from steering.angle import SteeringController, hand_distance, steering_angle
-from steering.controls import Controls
-from steering.calibration import (HOLD_STILL, SHOW_HANDS, STEADY, TOO_CLOSE, Calibration,
-                                  Calibrator)
-from tracking.hand_tracker import Hands
-from tracking.framing import NO_HANDS, Framing
-from tracking.pipeline import Stats
+from virtual_steering.game import app as app_module
+from virtual_steering.game import screens, storage
+from virtual_steering.steering.angle import SteeringController, hand_distance, steering_angle
+from virtual_steering.steering.controls import Controls
+from virtual_steering.steering.calibration import (
+    HOLD_STILL,
+    SHOW_HANDS,
+    STEADY,
+    TOO_CLOSE,
+    Calibration,
+    Calibrator,
+)
+from virtual_steering.tracking.hand_tracker import Hands
+from virtual_steering.tracking.framing import NO_HANDS, Framing
+from virtual_steering.tracking.pipeline import Stats
 
 
 def hand(cx, cy):
@@ -209,7 +215,7 @@ def test_camera_error_during_calibration_falls_back_to_the_keyboard(fake_camera)
 def test_calibration_screen_draws_in_every_stage():
     pygame.init()
     surface = pygame.display.set_mode((960, 720))
-    from game.theme import Fonts
+    from virtual_steering.game.theme import Fonts
     screen = screens.CalibrationScreen(Fonts(), screens.Backdrop())
     c = Calibrator()
     for hands in (None, hands_at(0), hands_at(0)):

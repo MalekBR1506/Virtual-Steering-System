@@ -5,12 +5,12 @@ import numpy as np
 import pygame
 import pytest
 
-from game import app as app_module
-from game import debug
-from game.theme import Fonts
-from tracking.controller import HandController
-from tracking.hand_tracker import Hands
-from tracking.pipeline import Average, Frame, LatestFrame, RateMeter, Stats
+from virtual_steering.game import app as app_module
+from virtual_steering.game import debug
+from virtual_steering.game.theme import Fonts
+from virtual_steering.tracking.controller import HandController
+from virtual_steering.tracking.hand_tracker import Hands
+from virtual_steering.tracking.pipeline import Average, Frame, LatestFrame, RateMeter, Stats
 
 
 def test_latest_frame_keeps_only_the_newest():

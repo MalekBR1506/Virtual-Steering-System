@@ -15,7 +15,8 @@ from tracking import framing  # noqa: E402
 from tracking.cameras import CameraInfo  # noqa: E402
 from tracking.controller import HandController  # noqa: E402
 from tracking.hand_tracker import Hands  # noqa: E402
-from tracking.webcam import Webcam, parse_resolution, resolution_text  # noqa: E402
+from tracking.webcam import (RESOLUTIONS, Webcam, parse_resolution,  # noqa: E402
+                             resolution_text)
 
 
 class FakeCapture:
@@ -52,7 +53,7 @@ def webcam(modes, resolution=None):
 
 
 def test_auto_picks_the_widest_native_mode():
-    assert webcam([(640, 480), (1280, 720), (1920, 1080)]).size == (1920, 1080)
+    assert webcam([(640, 480), (1280, 720), (1920, 1080)]).size == (1280, 720)   # HD is the cap
     assert webcam([(640, 480), (1280, 720)]).size == (1280, 720)
 
 
@@ -65,6 +66,19 @@ def test_chosen_resolution_is_used_when_available_else_the_best_effort():
     modes = [(640, 480), (1280, 720), (1920, 1080)]
     assert webcam(modes, (1280, 720)).size == (1280, 720)
     assert webcam([(640, 480), (1280, 720)], (1920, 1080)).size == (1280, 720)
+    assert [label for label, _ in RESOLUTIONS] == ["Auto", "1280x720", "640x480"]
+
+
+def test_the_camera_is_asked_for_30_fps_and_no_frame_queue():
+    props = []
+
+    class Recording(FakeCapture):
+        def set(self, prop, value):
+            props.append((prop, value))
+            return super().set(prop, value)
+
+    Webcam(0, None, capture=Recording([(1280, 720)]))
+    assert (cv2.CAP_PROP_FPS, 30) in props and (cv2.CAP_PROP_BUFFERSIZE, 1) in props
 
 
 def test_frames_are_mirrored_but_never_cropped():
@@ -131,7 +145,7 @@ def test_tracking_gets_the_full_frame_and_the_preview_keeps_the_aspect_ratio():
         time.sleep(0.01)
     preview = controller.get()[1]
     controller.stop()
-    assert tracker.shapes and set(tracker.shapes) == {(1080, 1920, 3)}   # no crop, no resize
+    assert tracker.shapes and set(tracker.shapes) == {(1080, 1920, 3)}   # full frame
     assert preview.shape == (270, 480, 3)                                # 16:9 stays 16:9
     assert controller.camera_size == (1920, 1080)
 
@@ -255,13 +269,11 @@ def test_settings_screen_changes_camera_and_resolution_and_saves(monkeypatch):
     app.state = app_module.SETTINGS
     app.handle_event(key(pygame.K_RIGHT))                # the second camera
     app.handle_event(key(pygame.K_DOWN))
-    app.handle_event(key(pygame.K_RIGHT))                # resolution 1920x1080
-    app.handle_event(key(pygame.K_RIGHT))                # 1280x720
+    app.handle_event(key(pygame.K_RIGHT))                # resolution 1280x720
     assert storage.load_camera() == (1, "1280x720")
     assert storage.load_camera_name() == "DroidCam Source"
     app.update(0.1)
     app.draw()
-    app.handle_event(key(pygame.K_LEFT))
     app.handle_event(key(pygame.K_LEFT))
     app.handle_event(key(pygame.K_LEFT))                 # wraps round to 640x480
     assert storage.load_camera() == (1, "640x480")

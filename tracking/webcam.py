@@ -1,17 +1,17 @@
 """Webcam capture with OpenCV.
 
-The camera is opened at its widest native mode and the frames are never cropped,
-so MediaPipe sees the whole sensor image.
+The camera is opened at up to 1280x720 and the frames are never cropped, so MediaPipe sees the
+whole sensor image. HD is plenty for hand tracking, and 1080p only costs frame rate and delay.
 """
 import sys
 
 import cv2
 
 # Modes tried, widest first, when the resolution is "auto".
-AUTO_MODES = [(1920, 1080), (1280, 720), (640, 480)]
+AUTO_MODES = [(1280, 720), (640, 480)]
 # What the settings screen offers: a label and the (width, height), None = auto.
-RESOLUTIONS = [("Auto", None), ("1920x1080", (1920, 1080)),
-               ("1280x720", (1280, 720)), ("640x480", (640, 480))]
+RESOLUTIONS = [("Auto", None), ("1280x720", (1280, 720)), ("640x480", (640, 480))]
+CAMERA_FPS = 30
 
 
 def parse_resolution(text):
@@ -46,6 +46,8 @@ class Webcam:
         """Ask for the wanted mode (or the widest one that works) and return the real size."""
         # Motion JPEG is what lets most webcams run HD modes at a full frame rate.
         self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        self.cap.set(cv2.CAP_PROP_FPS, CAMERA_FPS)
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)     # an old frame in the buffer is pure delay
         wanted = [resolution] if resolution else AUTO_MODES
         best = None
         for width, height in wanted:

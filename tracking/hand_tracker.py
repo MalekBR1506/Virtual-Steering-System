@@ -7,6 +7,9 @@ from mediapipe.tasks.python import BaseOptions, vision
 
 from tracking.model import ensure_model
 
+# MediaPipe resizes its input to a small square anyway, so a frame this wide is all it needs.
+INFERENCE_WIDTH = 640
+
 # Pairs of landmark indices that form the hand skeleton (for drawing).
 HAND_CONNECTIONS = [
     (0, 1), (1, 2), (2, 3), (3, 4),
@@ -55,7 +58,7 @@ class HandTracker:
         # Timestamps must strictly increase for VIDEO mode.
         timestamp_ms = max(int(timestamp_ms), self._last_ts + 1)
         self._last_ts = timestamp_ms
-        rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        rgb = cv2.cvtColor(shrink(frame_bgr), cv2.COLOR_BGR2RGB)
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         result = self._landmarker.detect_for_video(image, timestamp_ms)
         hands = [[(p.x, p.y) for p in lm] for lm in result.hand_landmarks]
@@ -66,6 +69,14 @@ class HandTracker:
 
     def close(self):
         self._landmarker.close()
+
+
+def shrink(frame, width=INFERENCE_WIDTH):
+    """The frame scaled down to `width` pixels wide (unchanged if it is already that small)."""
+    h, w = frame.shape[:2]
+    if w <= width:
+        return frame
+    return cv2.resize(frame, (width, max(1, round(h * width / w))), interpolation=cv2.INTER_AREA)
 
 
 def assign_sides(hands):

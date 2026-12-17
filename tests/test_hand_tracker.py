@@ -21,3 +21,12 @@ def test_single_hand_side_from_position():
     assert assign_sides([hand(0.2)]).left is not None
     assert assign_sides([hand(0.7)]).right is not None
     assert assign_sides([hand(0.7)]).left is None
+
+
+def test_frames_are_shrunk_for_inference_but_small_ones_are_left_alone():
+    import numpy as np
+    from tracking.hand_tracker import shrink
+    assert shrink(np.zeros((720, 1280, 3), np.uint8)).shape == (360, 640, 3)
+    assert shrink(np.zeros((1080, 1920, 3), np.uint8)).shape == (360, 640, 3)
+    small = np.zeros((480, 640, 3), np.uint8)
+    assert shrink(small) is small

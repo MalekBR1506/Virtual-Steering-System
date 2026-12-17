@@ -13,7 +13,7 @@ from virtual_steering.game.preview import draw_preview, draw_status  # noqa: E40
 from virtual_steering.steering.controls import Controls  # noqa: E402
 from virtual_steering.tracking import framing  # noqa: E402
 from virtual_steering.tracking.cameras import CameraInfo  # noqa: E402
-from virtual_steering.tracking.controller import HandController  # noqa: E402
+from virtual_steering.runtime.hand_controller import HandController  # noqa: E402
 from virtual_steering.tracking.hand_tracker import Hands  # noqa: E402
 from virtual_steering.tracking.webcam import (  # noqa: E402
     RESOLUTIONS,

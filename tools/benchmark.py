@@ -71,7 +71,7 @@ def bench_render(frames=300):
 
 def bench_camera(seconds):
     """Run the real capture + tracking pipeline and print the F3 metrics once a second."""
-    from virtual_steering.tracking.controller import HandController
+    from virtual_steering.runtime.hand_controller import HandController
     controller = HandController(0)
     controller.start()
     rows = []

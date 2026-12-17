@@ -8,7 +8,7 @@ import pytest
 from virtual_steering.game import app as app_module
 from virtual_steering.game import debug
 from virtual_steering.game.theme import Fonts
-from virtual_steering.tracking.controller import HandController
+from virtual_steering.runtime.hand_controller import HandController
 from virtual_steering.tracking.hand_tracker import Hands
 from virtual_steering.tracking.pipeline import Average, Frame, LatestFrame, RateMeter, Stats
 

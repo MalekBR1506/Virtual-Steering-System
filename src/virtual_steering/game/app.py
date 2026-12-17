@@ -58,7 +58,7 @@ def open_gamepad_preview():
 
 def start_hand_controller():
     """Start webcam tracking in the background (the window opens right away)."""
-    from virtual_steering.tracking.controller import HandController
+    from virtual_steering.runtime.hand_controller import HandController
     index, resolution = storage.load_camera()
     level = levels.by_name(storage.load_performance())
     controller = HandController(index, parse_resolution(resolution) or level.camera)

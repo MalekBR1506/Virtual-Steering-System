@@ -29,7 +29,7 @@ Steer a car in a pseudo-3D arcade racing game by holding your hands up to the we
 - Arcade-style pseudo-3D road with curves, hills, roadside trees, lamp posts and signs; traffic and your car are scaled by distance
 - Calibration ("hold your hands straight for 2 seconds"): your own neutral angle and hand distance are saved and used for steering; Recalibrate from the menu
 - Steering from the angle between your two hands: proportional, with a dead zone and smoothing, and the car straightens when your hands are level
-- Wheel-like controls: grip (two fists) to drive, open a hand to brake, no hands and the car slows down ("Hands lost - place both hands in view")
+- Analog throttle from hand height: grip with both fists, raise them to accelerate, lower them to slow down gently, hold them at your calibrated neutral height to keep the speed. Open a hand to brake; no hands and the car slows down ("Hands lost - place both hands in view")
 - Steering wheel drawn between your hands in the webcam preview, and a matching wheel in the game HUD
 - Realistic traffic: every car has its own speed, so braking lets them pull away and speeding up catches them
 - Start screen, illustrated How to play, 3-2-1-GO countdown with sound, pause, restart and game over menus
@@ -78,7 +78,9 @@ On the start screen choose **Start** for hand tracking (after a 2 second calibra
 | Tilt your hands like a wheel, right hand lower | Steer right |
 | Tilt the other way, left hand lower | Steer left |
 | Hands level | Straight |
-| Both hands closed (fists) | Drive: accelerate up to max speed |
+| Fists at the calibrated neutral height | Hold the current speed |
+| Fists raised | Accelerate, in proportion to how high |
+| Fists lowered | Slow down gently |
 | Open one or both hands | Brake |
 | Hands out of view | Car slows down, "Hands lost" |
 
@@ -86,7 +88,8 @@ Tips: sit about an arm's length (50 to 80 cm) from the camera, keep both hands i
 
 | Key | Action |
 | --- | --- |
-| Up / Down | Drive / brake (keyboard mode) |
+| Up / Down | Raise / lower the throttle, like raising or lowering the hands (keyboard mode) |
+| Space | Brake (keyboard mode) |
 | Left / Right | Steer (keyboard mode) |
 | P or Esc | Pause |
 | M | Mute / unmute |
@@ -123,7 +126,7 @@ in the menu: the program plugs in a virtual Xbox 360 controller and sends your h
 | Hands | Controller |
 |---|---|
 | Tilt the hands (steer) | Left stick, left / right |
-| Two fists (drive) | Right trigger (RT) |
+| Two fists (raised = more) | Right trigger (RT), about a third pressed at the neutral height |
 | Open a hand (brake) | Left trigger (LT) |
 | No hands | Everything released |
 

@@ -12,6 +12,7 @@ import random
 import pygame
 
 from game import settings as s
+from steering.throttle import is_braking
 
 SEG_LEN = 200.0           # length of one road segment (world units)
 ROAD_HALF = 1000.0        # half width of the road (world units)
@@ -361,7 +362,7 @@ class Road3D:
             if rel < DRAW_SEGMENTS * SEG_LEN:
                 nx = (v.x - s.WIDTH / 2) / half_road
                 add(rel, nx * ROAD_HALF, "car", (v.color, False))
-        braking = getattr(game, "throttle", 0) < 0
+        braking = is_braking(getattr(game, "throttle", 0))
         nx = (game.player.x - s.WIDTH / 2) / half_road
         add(PLAYER_Z, nx * ROAD_HALF, "player", (game.player.color, braking, game.steer))
         return things

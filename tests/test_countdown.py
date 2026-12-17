@@ -69,7 +69,7 @@ def test_sounds_are_created_or_silently_disabled():
 
 def test_car_cannot_move_before_go(monkeypatch):
     app = app_module.App(keyboard=True)
-    monkeypatch.setattr(app_module, "keyboard_controls", lambda keys: (0.0, 1.0))
+    monkeypatch.setattr(app_module, "keyboard_controls", lambda keys: (0.0, True, False, False))
     assert app.state == app_module.COUNTDOWN
     for _ in range(int((3 * STEP_SECONDS) / 0.02)):
         app.update(0.02)

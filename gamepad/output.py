@@ -2,6 +2,9 @@
 import sys
 
 from steering.controls import Controls
+from steering.throttle import LIFT_MAX, is_braking
+
+HOLD_TRIGGER = 0.35     # right trigger while the hands are at the neutral height
 
 DRIVER_URL = "https://github.com/nefarius/ViGEmBus/releases"
 
@@ -19,9 +22,14 @@ def map_controls(controls):
     if controls.hands_lost:
         return 0.0, 0.0, 0.0
     stick = max(-1.0, min(1.0, controls.steer))
-    drive = max(0.0, min(1.0, controls.throttle))
-    brake = max(0.0, min(1.0, -controls.throttle))
-    return stick, brake, drive
+    throttle = controls.throttle
+    if is_braking(throttle):
+        return stick, 1.0, 0.0
+    if throttle >= 0:                      # raised hands: from the hold level up to full
+        drive = HOLD_TRIGGER + (1 - HOLD_TRIGGER) * min(1.0, throttle)
+    else:                                  # lowered hands: ease off towards zero
+        drive = HOLD_TRIGGER * max(0.0, 1 + throttle / LIFT_MAX)
+    return stick, 0.0, drive
 
 
 def create_pad():

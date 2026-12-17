@@ -4,6 +4,7 @@ import random
 from game import settings as s
 from game.entities import Car, Vehicle, collides, lane_center
 from game.road3d import Road3D
+from steering.throttle import is_braking
 
 PLAYING = "playing"
 GAME_OVER = "game_over"
@@ -39,7 +40,8 @@ class Game:
     def update(self, dt, steer=0.0, throttle=0.0, hands_lost=False):
         """Advance the game by dt seconds.
 
-        steer is -1 (left) .. 1 (right). throttle is -1 (brake) .. 1 (drive).
+        steer is -1 (left) .. 1 (right). throttle is -1 (brake), 0 (hold the speed) .. 1 (full
+        throttle); values between -1 and 0 slow the car down gently.
         hands_lost makes the car slow down on its own.
         """
         self.passes = []
@@ -66,12 +68,12 @@ class Game:
     def _update_speed(self, dt, throttle, hands_lost):
         if hands_lost:
             self.speed -= s.LOST_DECEL * dt
+        elif is_braking(throttle):
+            self.speed -= s.BRAKE_POWER * dt
         elif throttle > 0:
             self.speed += s.ACCELERATION * throttle * dt
         elif throttle < 0:
-            self.speed += s.BRAKE_POWER * throttle * dt
-        else:
-            self.speed -= s.FRICTION * dt
+            self.speed += s.LIFT_DECEL * throttle * dt
         self.speed = max(0.0, min(s.MAX_SPEED, self.speed))
 
     def _steer(self, dt, steer):

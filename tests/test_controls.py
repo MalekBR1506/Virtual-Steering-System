@@ -34,10 +34,10 @@ def test_starts_in_lost_state():
     assert c.gesture == "NO HANDS"
 
 
-def test_both_fists_drive():
+def test_both_fists_at_the_neutral_height_hold_the_speed():
     c = settle(mapper(), hands(extended=False))
     assert not c.hands_lost
-    assert c.throttle == 1.0
+    assert c.throttle == 0.0
     assert c.gesture == "DRIVE"
     assert c.steer == 0
 
@@ -68,7 +68,7 @@ def test_tilt_steers_right_while_driving():
     c = settle(mapper(), hands(ly=0.3, ry=0.7, extended=False))
     assert c.steer > 0
     assert c.angle > 0
-    assert c.throttle == 1.0
+    assert c.throttle == 0.0               # the hands' average height is still neutral
 
 
 def test_tilt_steers_left():

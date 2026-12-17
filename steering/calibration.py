@@ -3,16 +3,19 @@
 The user holds both hands level for a couple of seconds. The average angle
 between the hands becomes the neutral angle (so a camera that is slightly
 tilted, or hands that are naturally a bit uneven, still steer straight) and the
-distance between the hands is remembered to adapt the dead zone.
+distance between the hands is remembered to adapt the dead zone. The average height of the hands
+becomes the neutral throttle height: held there, the car keeps its speed.
 """
 from dataclasses import dataclass
 
 from steering.angle import hand_distance, steering_angle
+from steering.throttle import hands_height
 
 HOLD_SECONDS = 2.0
 MAX_WANDER = 7.0          # degrees the angle may drift while holding still
 MIN_DISTANCE = 0.18       # hands closer than this (image heights) are too close
 MAX_NEUTRAL = 25.0        # a neutral angle further out than this is not "straight"
+MAX_HEIGHT_WANDER = 0.06  # picture heights the hands may drift up or down while holding still
 
 SHOW_HANDS = "Show both hands to the camera"
 TOO_CLOSE = "Move your hands a bit further apart"
@@ -25,9 +28,11 @@ DONE = "Done"
 class Calibration:
     neutral_angle: float = 0.0    # degrees; subtracted from the measured angle
     hand_distance: float = 0.0    # image heights; 0 means unknown
+    neutral_height: float = 0.5   # hand height (0 top .. 1 bottom) that holds the speed
 
     def to_dict(self):
-        return {"neutral_angle": self.neutral_angle, "hand_distance": self.hand_distance}
+        return {"neutral_angle": self.neutral_angle, "hand_distance": self.hand_distance,
+                "neutral_height": self.neutral_height}
 
     @classmethod
     def from_dict(cls, data):
@@ -35,11 +40,12 @@ class Calibration:
         try:
             angle = float(data["neutral_angle"])
             distance = float(data["hand_distance"])
+            height = float(data["neutral_height"])    # older saves lack it: calibrate again
         except (KeyError, TypeError, ValueError):
             return None
-        if abs(angle) > MAX_NEUTRAL or not 0 < distance < 3:
+        if abs(angle) > MAX_NEUTRAL or not 0 < distance < 3 or not 0 < height < 1:
             return None
-        return cls(angle, distance)
+        return cls(angle, distance, height)
 
 
 class Calibrator:
@@ -54,6 +60,7 @@ class Calibrator:
         self.elapsed = 0.0
         self.angles = []
         self.distances = []
+        self.heights = []
         self.result = None
         self.message = SHOW_HANDS
 
@@ -74,14 +81,19 @@ class Calibrator:
             return 0.0
         angle = steering_angle(hands.left, hands.right, self.aspect)
         distance = hand_distance(hands.left, hands.right, self.aspect)
+        height = hands_height(hands.left, hands.right)
         if distance < MIN_DISTANCE:
             self._restart(TOO_CLOSE)
             return 0.0
         if self.angles and abs(angle - self.angles[0]) > MAX_WANDER:
             self._restart(STEADY)   # the hands moved: start the timer again
             return 0.0
+        if self.heights and abs(height - self.heights[0]) > MAX_HEIGHT_WANDER:
+            self._restart(STEADY)
+            return 0.0
         self.angles.append(angle)
         self.distances.append(distance)
+        self.heights.append(height)
         self.elapsed += dt
         self.message = HOLD_STILL
         if self.elapsed >= self.hold:
@@ -93,10 +105,12 @@ class Calibrator:
         self.elapsed = 0.0
         self.angles = []
         self.distances = []
+        self.heights = []
         self.message = message
 
     def _finish(self):
         neutral = sum(self.angles) / len(self.angles)
         distance = sum(self.distances) / len(self.distances)
         neutral = max(-MAX_NEUTRAL, min(MAX_NEUTRAL, neutral))
-        return Calibration(neutral, distance)
+        height = sum(self.heights) / len(self.heights)
+        return Calibration(neutral, distance, height)
